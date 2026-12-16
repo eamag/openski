@@ -34,7 +34,7 @@ export const questions: Messages['questions'] = {
 	skip: 'Nicht sicher · nächste Frage',
 	allAnswered:
 		'Hier gibt es keine offenen Fragen mehr: Jeder Lift und jede Piste hat diese Angaben. Vielen Dank!',
-	addWebcam: 'Webcam und zugehörige Wartebereiche hinzufügen',
+	addWebcam: 'Webcam hinzufügen',
 	savingToServer: (server: string, isTest: boolean) =>
 		`Speichert auf ${server}${isTest ? ' (dem Testserver)' : ''}.`,
 	review: {

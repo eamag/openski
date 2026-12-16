@@ -8,7 +8,7 @@
 | Route    | Fastest way from A to B within limits for difficulty, drag lifts and flats                              |
 | Track    | Records with the screen awake, imports GPX/TCX, exports GPX                                             |
 | Progress | Share of the resort ridden, pistes and lifts ticked off, badges                                         |
-| Now      | Conditions per piste and hour, queue counts with the webcam picture as proof                            |
+| Now      | Conditions per piste and hour, people counted on webcams with the picture as proof                      |
 
 Each resort also has an about page (`/<resort>/about`): piste km by colour, lifts by type, heights,
 longest and steepest pistes, an aspect rose, and piste maps listed on skimap.org.
@@ -16,7 +16,7 @@ longest and steepest pistes, an aspect rose, and piste maps listed on skimap.org
 ## Resort data
 
 Everything the client needs for a resort is static: `static/data/<id>.json` (map and routing graph),
-`<id>-terrain.json` (per-segment terrain), optional `<id>-webcams.json` and `<id>-queues.json`, plus the
+`<id>-terrain.json` (per-segment terrain), optional `<id>-webcams.json`, plus the
 catalogue `static/data/resorts.json`. The pipeline that builds them is described in [data](data.md).
 
 ## Offline
@@ -35,20 +35,25 @@ given its aspect, steepness and the terrain around it), the light (sun, shade, f
 ahead) and the wind (free-air wind scaled by exposure). The forecast comes from Open-Meteo through
 `/api/weather/<resort>`, cached for an hour. The model does not know which pistes were groomed.
 
-## Lift queues
+## People on webcams
 
-People are counted in the browser with YOLO11n (ONNX Runtime Web, about 15 MB, cached after first use) on
-hand-placed regions of resort webcams: `data/webcams/<resort>-queues.json` holds each region, usually a
-lift's waiting area. Panomax panoramas load only the tiles covering a region; cameras without CORS headers
-go through `/api/webcam`. Every count keeps its crop with a box per person and a link to the picture on
-the provider's site. Counts are what the camera sees, so long queues are underestimates.
+The browser runs YOLO11n on the whole picture of each selected webcam. The map and counter share
+one list of imported and contributed cameras. A check covers at most eight cameras, starting with
+the camera you picked and those that show lift entrances. Tap any uncounted camera to include it.
+The picture and detection marks stay on your device. Pictures without CORS headers go through
+`/api/webcam-resolve/picture`.
 
-Signed-in mappers add a camera and draw its boxes at `/contribute/webcam`. A new camera counts from its
-first save; boxes added to it later stay suggestions until the person who added the camera publishes
-them. To add a Panomax camera to the files by hand, give it an entry in `data/webcams/<resort>-queues.json`
-with no regions, run `bun scripts/suggest-queue-boxes.ts <resort> <camera> --date <busy day> --frames 14`,
-place boxes where people wait on the preview it saves in `data/cache/queue-suggest/`, then check each one
-with `--sanity <region> --at HH:MM`.
+At fifteen ski areas, selected lifts have a known boarding area in a Panomax picture
+(`src/lib/queues/lift-points.ts`). Previously confirmed contributions can also identify a lift entrance.
+For these panoramas the detector also reads high-resolution tiles from the same minute. Those
+detections replace the ones in the matching part of the overview so each skier counts once.
+Missing tiles leave the lift wait unknown. The planner estimates waits from the people near that
+entrance and the lift's throughput. Live counts
+require a picture timestamp within the past hour and expire after 30 minutes or once the picture is
+too old. Archived Panomax checks never affect route times. Snow, fog and distance can hide people.
+
+Signed-in mappers can add a camera and its position at `/contribute/webcam`. A saved camera appears
+on the map and can be counted when a recent picture is available.
 
 ## Open and closed
 

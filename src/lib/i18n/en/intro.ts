@@ -6,7 +6,7 @@ export const intro = {
 			'When each run is icy, soft, in the sun or in flat light, today and for the next two days.'
 	},
 	queues: {
-		title: 'Lift queues, counted',
+		title: 'People on webcams, counted',
 		description:
 			'People counted on the resort webcams, with the picture so you can check the count yourself.'
 	},

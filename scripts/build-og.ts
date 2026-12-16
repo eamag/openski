@@ -49,7 +49,7 @@ const featureHighlightRows: [string, string, string][] = [
 	],
 	[
 		queueDetectionArtSvg,
-		'Lift queues counted from the webcams',
+		'People counted from the webcams',
 		'With the picture, so you can check the count yourself'
 	],
 	[

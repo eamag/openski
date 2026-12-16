@@ -15,25 +15,14 @@ export type CameraSource =
 			rotates: boolean;
 	  };
 
-export interface QueueRegion {
-	id: string;
-	liftId?: string;
-	label: string;
+export interface PanoramaDetail {
 	box: [x0: number, y0: number, x1: number, y1: number];
-	upscale: number;
+	width: number;
+	height: number;
+	tile: [width: number, height: number];
+	resolution: string;
+	upscale?: number;
 	blur?: number;
-}
-
-export interface QueueCamera {
-	camera: string;
-	name: string;
-	pageUrl: string;
-	source: CameraSource;
-	regions: QueueRegion[];
-}
-
-export interface ContributedCamera extends Omit<QueueCamera, 'regions'> {
-	regions: (Omit<QueueRegion, 'liftId'> & { liftOsm: string | null; liftName: string | null })[];
 }
 
 export interface Detection {

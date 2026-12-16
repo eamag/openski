@@ -8,7 +8,7 @@ export const intro: Messages['intro'] = {
 			'Wann jede Abfahrt eisig oder weich ist, in der Sonne liegt oder diffuses Licht hat – heute und für die nächsten zwei Tage.'
 	},
 	queues: {
-		title: 'Warteschlangen an Liften, gezählt',
+		title: 'Personen auf Webcams, gezählt',
 		description: 'Auf den Webcams im Skigebiet gezählte Personen, mit Bild zum Selbstprüfen.'
 	},
 	routes: {

@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
-	import { viewerUrl } from '#lib/queues/pictures.ts';
-	import type { QueueCamera } from '#lib/queues/types.ts';
-	import type { QueueReading } from '#lib/state/queues.svelte.ts';
+	import type { CameraReading } from '#lib/state/queues.svelte.ts';
+	import type { Webcam } from '#lib/state/webcams.svelte.ts';
 	import Icon from './Icon.svelte';
 
-	let { reading, camera, crop }: { reading: QueueReading; camera: QueueCamera; crop?: string } =
+	let { reading, camera, crop }: { reading: CameraReading; camera: Webcam; crop?: string } =
 		$props();
 
 	const CROP_STRIP_TARGET_HEIGHT_PX = 190;
@@ -83,7 +82,7 @@
 				</a>
 			{/each}
 			<a
-				href={viewerUrl(camera, reading.frame)}
+				href={reading.pageUrl}
 				target="_blank"
 				rel="external noopener noreferrer"
 				class="flex items-center gap-1"

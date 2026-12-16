@@ -1,12 +1,12 @@
 # Data, provenance and licences
 
 openski.org builds a static resort file for every ski area from open data, then keeps the live parts
-(weather, open/closed status, webcam stills, queue counts, user contributions) at request time.
+(weather, open/closed status, webcam stills, people counts, user contributions) at request time.
 This document says where each piece comes from, how often it changes, and what you must credit.
 The short version is in [NOTICE](../NOTICE).
 
 The map is public by default: none of this data requires an account to view. An OpenStreetMap
-account is needed only to contribute (queue regions, webcams, or map fixes under your own OSM
+account is needed only to contribute (webcams or map fixes under your own OSM
 identity). See [the README](../README.md).
 
 ## Sources at a glance
@@ -22,21 +22,21 @@ identity). See [the README](../README.md).
 | Basemap                       | MapLibre vector tiles and glyphs         | [OpenFreeMap](https://openfreemap.org/) `planet`                                                                                                                                                | Open data (OSM / OpenMapTiles)                           | © OpenStreetMap contributors, via map attribution control  | Provider-managed weekly builds                                            |
 | Weather                       | Hour-by-hour conditions                  | [Open-Meteo](https://open-meteo.com/) Forecast API                                                                                                                                              | CC BY 4.0                                                | Open-Meteo (credit must be visible)                        | Cached 1 hour at the edge; stale copy on upstream errors                  |
 | Open/closed                   | Route and Now screens                    | Resort feeds (Intermaps, Infosnow, Itinemap, Lumiplay, Lumiplan, Ski amadé, SkiStar, MtnPowder, Aspen, Monterosa) and [Open Data Hub](https://tourism.api.opendatahub.com/) (Dolomiti Superski) | Feed terms                                               | Resort / feed operator                                     | Cached 5 minutes, refreshed in the app                                    |
-| Webcam pictures               | Queue proof, camera cards                | Panomax, foto-webcam.eu, Feratel, Roundshot, Skaping, Tirol, webcamhd, direct resort cameras                                                                                                    | Provider terms                                           | Provider link on every card                                | Live; Panomax keeps full-size archive frames                              |
-| People detector               | Queue counts on device                   | Ultralytics YOLO11n → ONNX (see below)                                                                                                                                                          | AGPL-3.0 (model), MIT (ONNX Runtime Web)                 | Ultralytics YOLO11                                         | Static file, versioned in git                                             |
+| Webcam pictures               | People counts, camera cards              | Panomax, foto-webcam.eu, Feratel, Roundshot, Skaping, Tirol, webcamhd, direct resort cameras                                                                                                    | Provider terms                                           | Provider link on every card                                | Live; Panomax keeps full-size archive frames                              |
+| People detector               | People counts on device                  | Ultralytics YOLO11n → ONNX (see below)                                                                                                                                                          | AGPL-3.0 (model), MIT (ONNX Runtime Web)                 | Ultralytics YOLO11                                         | Static file, versioned in git                                             |
 
 ## What ships in the repository
 
-- `static/data/<id>.json`, `<id>-terrain.json` and the optional `<id>-webcams.json` and
-  `<id>-queues.json`, plus the `static/data/resorts.json` catalogue. These are generated artifacts derived from ODbL data, so
+- `static/data/<id>.json`, `<id>-terrain.json` and the optional `<id>-webcams.json`,
+  plus the `static/data/resorts.json` catalogue. These are generated artifacts derived from ODbL data, so
   keep the in-map attribution control and the credits in [NOTICE](../NOTICE) when you redistribute
   them. Modified ODbL data must be shared alike.
 - A committed sample of build inputs for Sölden (`data/soelden-membership.json`,
   `data/raw/soelden-osm.json`, `data/dem/soelden/`, `data/raw/dem-tiles/`). Other resorts'
   inputs and caches are ignored by git.
 - `static/models/yolo11n.onnx`, the people detector (see below).
-- `data/webcams/<resort>.json` (cameras near each resort, from OpenStreetMap) and
-  `data/webcams/<resort>-queues.json` (hand-placed queue boxes). Webcam pictures are never committed.
+- `data/webcams/<resort>.json` holds verified provider records that supplement the OpenStreetMap and provider imports.
+  Webcam pictures are never committed.
 
 ## Rebuild cadence and commands
 
@@ -46,7 +46,7 @@ GeoJSON cache while it is younger than 24 hours. Do not run it more often agains
 ```sh
 bun run data:catalog                # rebuild the catalogue from the daily OpenSkiData dump
 bun run data:fetch [resort]         # fetch OSM data and elevation grids (default: soelden)
-bun run data [resort]               # build resort, terrain and queue files (default: soelden)
+bun run data [resort]               # build resort and terrain files (default: soelden)
 ```
 
 Individual steps for any catalogue slug:
@@ -56,13 +56,10 @@ bun scripts/fetch-osm.ts <resort>
 bun scripts/fetch-dem.ts <resort>
 bun scripts/build-resort.ts <resort>
 bun scripts/build-terrain.ts <resort>
-bun scripts/build-queues.ts <resort>   # only where webcam queue boxes exist
 ```
 
 Run `build-resort` and `build-terrain` together: the terrain file is tied to the resort file's
-build version, and the conditions forecast stays empty when they do not match. Queue-box
-suggestions are a separate, human-reviewed step (`scripts/suggest-queue-boxes.ts`), documented in
-[how it works](how-it-works.md).
+build version, and the conditions forecast stays empty when they do not match.
 
 Maintenance commands:
 
@@ -72,8 +69,6 @@ Maintenance commands:
 - `bun scripts/build-osm-webcams.ts` regenerates the resort webcam lists. Pass `--refresh` to refetch the
   OSM webcam catalogue.
 - `bun scripts/catalog-files.ts` updates catalogue availability and camera counts from the files on disk.
-- `bun scripts/export-webcams.ts <resort>` exports contributed cameras and confirmed queue boxes
-  from local D1. Use `--remote` for the test site or `--production` for the live database.
 
 Use `bun run data soelden --force` to rebuild from the committed sample. Fetches for other
 resorts use the membership cache prepared by `bun run data:catalog`.
@@ -87,7 +82,7 @@ generated static files and the committed sample inputs.
 
 ## People-detection model: source, version and export
 
-The browser and `scripts/suggest-queue-boxes.ts` both load `static/models/yolo11n.onnx`.
+The browser loads `static/models/yolo11n.onnx`.
 
 - **Source:** Ultralytics YOLO11n, COCO-pretrained `yolo11n.pt` (Glenn Jocher, Jing Qiu, 2024;
   YOLO11 11.0.0; published as a v8.3.0 release asset). Code and trained models are **AGPL-3.0**.
@@ -109,7 +104,7 @@ The browser and `scripts/suggest-queue-boxes.ts` both load `static/models/yolo11
   and model terms align — see [NOTICE](../NOTICE).
 
 To replace the model, export it again from the source weights, check that the input and output
-shapes match the ones above and that queue counts stay the same, then replace
+shapes match the ones above and that people counts stay the same, then replace
 `static/models/yolo11n.onnx`.
 
 ## Licence boundaries

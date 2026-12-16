@@ -16,6 +16,16 @@ export interface SnapshotInput {
 	now: number;
 	pistes: SnapshotPiste[];
 	lifts: SnapshotLift[];
+	/** Webcam people counts, sent only when the rider ran the counter. */
+	cameras?: SnapshotCamera[];
+}
+
+/** Everyone visible in one whole webcam picture, not any single lift's queue. */
+export interface SnapshotCamera {
+	name: string;
+	people: number;
+	/** HH:MM the counted picture was taken. */
+	frame?: string;
 }
 
 export interface SnapshotHour {

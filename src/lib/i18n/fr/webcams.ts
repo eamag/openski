@@ -8,6 +8,6 @@ export const webcams: Messages['webcams'] = {
 	showPicture: 'Afficher l’image',
 	heavyHint: '(quelques Mo)',
 	openPage: 'Ouvrir la page de la webcam',
-	countQueues: 'Compter la file d’attente sur cette webcam',
+	countQueues: 'Compter les personnes sur les webcams',
 	pictureAlt: (name: string) => `Image actuelle de la webcam ${name}`
 };

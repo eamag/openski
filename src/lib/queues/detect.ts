@@ -26,6 +26,14 @@ interface RawBox {
 	score: number;
 }
 
+export function windowStarts(length: number, windowSize: number, step: number): number[] {
+	const starts: number[] = [];
+	const lastStart = length - windowSize;
+	for (let start = 0; start < lastStart; start += step) starts.push(start);
+	starts.push(Math.max(0, lastStart));
+	return starts;
+}
+
 function nms(boxes: RawBox[], iouThreshold: number): RawBox[] {
 	if (boxes.length === 0) return [];
 	boxes.sort((a, b) => b.score - a.score);
@@ -66,7 +74,10 @@ export async function loadDetector(
 	const ort = await import('onnxruntime-web/wasm');
 
 	ort.env.wasm.numThreads = 1;
-	ort.env.wasm.wasmPaths = { wasm: wasmUrl };
+	// In dev, Vite may resolve the ?url import to a URL carrying "?import&url", which
+	// serves a JS wrapper instead of the binary. The bare path serves the real WASM
+	// in dev, and production asset URLs have no query to strip.
+	ort.env.wasm.wasmPaths = { wasm: wasmUrl.split('?')[0] };
 
 	const res = await fetch(modelUrl);
 	if (!res.ok) {
@@ -149,38 +160,15 @@ export async function loadDetector(
 
 			const W = sliceCanvas.width;
 			const H = sliceCanvas.height;
-			const sliceCtx = sliceCanvas.getContext('2d', { willReadFrequently: true });
-			if (!sliceCtx) throw new Error('Could not get 2d context for sliced canvas');
 
 			const step = Math.floor(YOLO_MODEL_WINDOW_SIZE * (1 - SLIDING_WINDOW_OVERLAP_RATIO));
-
-			const xStarts: number[] = [];
-			let cx = 0;
-			while (cx + YOLO_MODEL_WINDOW_SIZE <= W) {
-				xStarts.push(cx);
-				cx += step;
-			}
-			if (xStarts.length === 0 || xStarts[xStarts.length - 1] + YOLO_MODEL_WINDOW_SIZE < W) {
-				xStarts.push(Math.max(0, W - YOLO_MODEL_WINDOW_SIZE));
-			}
-
-			const yStarts: number[] = [];
-			let cy = 0;
-			while (cy + YOLO_MODEL_WINDOW_SIZE <= H) {
-				yStarts.push(cy);
-				cy += step;
-			}
-			if (yStarts.length === 0 || yStarts[yStarts.length - 1] + YOLO_MODEL_WINDOW_SIZE < H) {
-				yStarts.push(Math.max(0, H - YOLO_MODEL_WINDOW_SIZE));
-			}
-
-			const uniqueX = Array.from(new Set(xStarts)).sort((a, b) => a - b);
-			const uniqueY = Array.from(new Set(yStarts)).sort((a, b) => a - b);
+			const xStarts = windowStarts(W, YOLO_MODEL_WINDOW_SIZE, step);
+			const yStarts = windowStarts(H, YOLO_MODEL_WINDOW_SIZE, step);
 
 			const allRawBoxes: RawBox[] = [];
 
-			for (const ys of uniqueY) {
-				for (const xs of uniqueX) {
+			for (const ys of yStarts) {
+				for (const xs of xStarts) {
 					const winW = Math.min(YOLO_MODEL_WINDOW_SIZE, W - xs);
 					const winH = Math.min(YOLO_MODEL_WINDOW_SIZE, H - ys);
 
@@ -189,12 +177,12 @@ export async function loadDetector(
 
 					inputBuffer.fill(LETTERBOX_PADDING_GREY_VALUE);
 
-					const imgData = sliceCtx.getImageData(xs, ys, winW, winH);
+					const imgData = sCtx.getImageData(xs, ys, winW, winH);
 					const pixels = imgData.data;
 
-					const channelSize = 640 * 640;
+					const channelSize = YOLO_MODEL_WINDOW_SIZE ** 2;
 					for (let row = 0; row < winH; row++) {
-						const dstRow = (padTop + row) * 640;
+						const dstRow = (padTop + row) * YOLO_MODEL_WINDOW_SIZE;
 						const srcRow = row * winW * 4;
 						for (let col = 0; col < winW; col++) {
 							const dstIdx = dstRow + (padLeft + col);
@@ -205,7 +193,12 @@ export async function loadDetector(
 						}
 					}
 
-					const tensor = new ort.Tensor('float32', inputBuffer, [1, 3, 640, 640]);
+					const tensor = new ort.Tensor('float32', inputBuffer, [
+						1,
+						YOLO_NUM_COLOR_CHANNELS,
+						YOLO_MODEL_WINDOW_SIZE,
+						YOLO_MODEL_WINDOW_SIZE
+					]);
 					const outMap = await session.run({ [inputName]: tensor });
 					const outTensor = outMap[outputName];
 					const out = outTensor.data as Float32Array;
@@ -248,10 +241,13 @@ export async function loadDetector(
 			const confidence =
 				options.confidence ?? (isDenseCrowd ? DENSE_CROWD_CONFIDENCE : SPARSE_QUEUE_CONFIDENCE);
 			const iou = options.iou ?? (isDenseCrowd ? DENSE_CROWD_IOU : SPARSE_QUEUE_IOU);
-			const kept = nms(
-				allRawBoxes.filter((b) => b.score >= confidence),
-				iou
-			);
+			const kept =
+				confidence === SPARSE_QUEUE_CONFIDENCE && iou === SPARSE_QUEUE_IOU
+					? sparseBoxes
+					: nms(
+							allRawBoxes.filter((b) => b.score >= confidence),
+							iou
+						);
 			return kept.map((b) => ({
 				x: b.x1,
 				y: b.y1,

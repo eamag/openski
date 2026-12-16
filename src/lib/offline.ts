@@ -86,13 +86,11 @@ export async function downloadOffline(
 
 	const tileUrls = await offlineTileUrls(resort);
 	const entry = await catalogResort(resort.id);
-	const hasQueues = entry?.cams === true;
 	const hasWebcams = Boolean(entry?.webcams);
 	const dataUrls = [
 		asset('data/resorts.json' as never),
 		asset(`data/${resort.id}.json` as never),
 		asset(`data/${resort.id}-terrain.json` as never),
-		...(hasQueues ? [asset(`data/${resort.id}-queues.json` as never)] : []),
 		...(hasWebcams ? [asset(`data/${resort.id}-webcams.json` as never)] : []),
 		`/api/weather/${resort.id}`
 	];

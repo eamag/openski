@@ -5,14 +5,20 @@ export const SITE_NAME = 'openski.org';
 export const homeTitle = () => t.titles.home;
 export const resortsTitle = () => `${t.titles.resorts} · ${SITE_NAME}`;
 
+/** Display name without a trailing Wikidata id such as ", Q38555". Shared by client titles and server metadata. */
+export function resortDisplayName(name: string): string {
+	return name.replace(/,\s*Q\d+\s*$/, '').trim();
+}
+
 export interface TitledResort {
 	name: string;
-	cams?: boolean;
+	/** True when the catalogue has picture URLs the app can count people on; a raw webcam count is not enough. */
+	countableWebcams?: boolean;
 }
 
 const RESORT_PAGE_TITLES: Record<string, (resort: TitledResort) => string> = {
-	'': ({ name, cams }) => t.titles.resortMap(name, !!cams),
-	now: ({ name, cams }) => t.titles.resortNow(name, !!cams),
+	'': ({ name, countableWebcams }) => t.titles.resortMap(name, !!countableWebcams),
+	now: ({ name, countableWebcams }) => t.titles.resortNow(name, !!countableWebcams),
 	route: ({ name }) => t.titles.resortRoute(name),
 	about: ({ name }) => t.titles.resortAbout(name),
 	track: ({ name }) => t.titles.resortTrack(name),
@@ -22,7 +28,8 @@ const RESORT_PAGE_TITLES: Record<string, (resort: TitledResort) => string> = {
 };
 
 export function resortHeading(resort: TitledResort, page: string): string {
-	return RESORT_PAGE_TITLES[page]?.(resort) ?? resort.name;
+	const titled = { ...resort, name: resortDisplayName(resort.name) };
+	return RESORT_PAGE_TITLES[page]?.(titled) ?? titled.name;
 }
 
 export function resortTitle(resort: TitledResort, page: string): string {

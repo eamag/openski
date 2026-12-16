@@ -4,13 +4,13 @@ import type { Messages } from '../en/index.ts';
 export const titles: Messages['titles'] = {
 	home: 'OpenSki · Skikarten auf Basis von OpenStreetMap',
 	resorts: 'Skigebiete',
-	resortMap: (name: string, hasQueueCams: boolean) =>
-		hasQueueCams
-			? `${name} Pistenplan, Schneeverhältnisse und Liftschlangen`
+	resortMap: (name: string, hasWebcams: boolean) =>
+		hasWebcams
+			? `${name} Pistenplan, Schneeverhältnisse und auf Webcams gezählte Personen`
 			: `${name} Pistenplan und Schneeverhältnisse`,
-	resortNow: (name: string, hasQueueCams: boolean) =>
-		hasQueueCams
-			? `${name} Schneeverhältnisse und Liftschlangen heute`
+	resortNow: (name: string, hasWebcams: boolean) =>
+		hasWebcams
+			? `${name} Schneeverhältnisse und auf Webcams gezählte Personen heute`
 			: `${name} Schneeverhältnisse heute`,
 	resortRoute: (name: string) => `${name} Routenplaner für Ski und Snowboard`,
 	resortAbout: (name: string) => `Skigebiet ${name}: Pisten, Lifte und Pistenpläne`,

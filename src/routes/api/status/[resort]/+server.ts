@@ -10,7 +10,7 @@ import { parseLumiplay } from '#lib/status/lumiplay.ts';
 import { parseMonterosaPages } from '#lib/status/monterosa.ts';
 import { parseMtnPowder } from '#lib/status/mtnpowder.ts';
 import { parseOpenDataHub } from '#lib/status/opendatahub.ts';
-import { parseSkiamadePages } from '#lib/status/skiamade.ts';
+import { parseSkiamadePages, skiamadeAreaFromUrl } from '#lib/status/skiamade.ts';
 import { parseSkistarPages } from '#lib/status/skistar.ts';
 import type { ResortStatus } from '#lib/status/intermaps.ts';
 import type { RequestHandler } from './$types';
@@ -70,7 +70,17 @@ export const GET: RequestHandler = async ({ params, request, fetch }) => {
 		} else if (spec.vendor === 'aspen') {
 			status = parseAspen(JSON.parse(await fetchText(spec.urls[0], fetch)));
 		} else if (spec.vendor === 'skiamade') {
-			status = parseSkiamadePages(await Promise.all(spec.urls.map((url) => fetchText(url, fetch))));
+			const pages = await Promise.all(
+				spec.urls.map(async (url) => {
+					const area = skiamadeAreaFromUrl(url);
+					try {
+						return { area, html: await fetchText(url, fetch) };
+					} catch {
+						return { area, reason: 'unavailable' as const };
+					}
+				})
+			);
+			status = parseSkiamadePages(pages);
 		} else if (spec.vendor === 'skistar') {
 			status = parseSkistarPages(await Promise.all(spec.urls.map((url) => fetchText(url, fetch))));
 		} else if (spec.vendor === 'infosnow') {

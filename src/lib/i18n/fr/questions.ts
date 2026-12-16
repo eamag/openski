@@ -36,7 +36,7 @@ export const questions: Messages['questions'] = {
 	skip: 'Pas sûr · question suivante',
 	allAnswered:
 		'Plus aucune question ici\u00A0: chaque remontée et piste dispose de ces détails. Merci\u202F!',
-	addWebcam: 'Ajouter une webcam et ses zones d’attente',
+	addWebcam: 'Ajouter une webcam',
 	savingToServer: (server: string, isTest: boolean) =>
 		`Enregistrement sur ${server}${isTest ? ' (le serveur de test)' : ''}.`,
 	review: {

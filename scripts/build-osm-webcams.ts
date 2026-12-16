@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Catalog, CatalogResort } from '../src/lib/resort/catalog.ts';
 import { adapters as ADAPTERS, resolveWebcam } from '../src/lib/webcams/resolve.ts';
 import type { ResolvedWebcam, WebcamAdapter } from '../src/lib/webcams/types.ts';
+import { sameCamera, type Webcam } from '../src/lib/webcams/catalog.ts';
 import { syncCatalogFiles } from './catalog-files.ts';
 
 const RAW_PATH = path.resolve(process.cwd(), 'data/raw/osm-webcams.json');
@@ -32,18 +33,43 @@ const FOTO_WEBCAM_LOWER_RES_FALLBACK = '/current/816.jpg';
 
 const TOTAL_REQUESTS = 24;
 
-export interface OsmWebcam {
-	osm: string;
-	name: string;
-	lat: number;
-	lon: number;
-	direction: number | null;
-	fov: number | null;
-	url: string;
-	provider: string | null;
+export interface OsmWebcam extends Webcam {
 	cameraId: string | null;
-	imageUrl: string | null;
 	error?: string;
+}
+
+/** Retain verified resort cameras that are absent from the OSM and provider imports. */
+export function addVerifiedCameras(id: string, imported: OsmWebcam[]): OsmWebcam[] {
+	const file = `data/webcams/${id}.json`;
+	if (!fs.existsSync(file)) return imported;
+	const cameras = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+		id: string;
+		name: string;
+		provider: string;
+		lat: number;
+		lon: number;
+		pageUrl: string;
+		imageUrl: string;
+		verified: boolean;
+	}[];
+	const list = [...imported];
+	for (const w of cameras) {
+		if (!w.verified || list.some((c) => c.imageUrl === w.imageUrl)) continue;
+		const cam: OsmWebcam = {
+			osm: `verified/${w.id}`,
+			name: w.name,
+			lat: w.lat,
+			lon: w.lon,
+			provider: w.provider,
+			url: w.pageUrl,
+			imageUrl: w.imageUrl,
+			cameraId: new URL(w.pageUrl).searchParams.get('cam'),
+			fov: null,
+			direction: null
+		};
+		if (!list.some((c) => c.osm === cam.osm || sameCamera(c, cam))) list.push(cam);
+	}
+	return list;
 }
 
 interface OverpassElement {
@@ -684,8 +710,8 @@ async function main(): Promise<void> {
 	let removed = 0;
 	for (const r of built) {
 		const file = `static/data/${r.id}-webcams.json`;
-		const list = perResort.get(r.id);
-		if (!list?.length) {
+		const list = addVerifiedCameras(r.id, perResort.get(r.id) ?? []);
+		if (!list.length) {
 			if (fs.existsSync(file)) {
 				fs.rmSync(file);
 				removed++;

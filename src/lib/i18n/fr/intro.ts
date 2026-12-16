@@ -8,7 +8,7 @@ export const intro: Messages['intro'] = {
 			'Sachez quand chaque descente est verglacée, en neige soupe, au soleil ou dans le jour blanc, aujourd’hui et pour les deux prochains jours.'
 	},
 	queues: {
-		title: 'Files d’attente des remontées, comptées',
+		title: 'Personnes sur les webcams, comptées',
 		description:
 			'Les personnes sont comptées sur les webcams du domaine, avec l’image pour vérifier vous-même le comptage.'
 	},

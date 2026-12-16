@@ -1,3 +1,4 @@
+import { canCount, type Webcam } from '../src/lib/webcams/catalog.ts';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { TerrainData } from '../src/lib/conditions/terrain-types.ts';
 import type { Catalog } from '../src/lib/resort/catalog.ts';
@@ -21,20 +22,24 @@ export function hasBuiltResort(id: string): boolean {
 	return hasMatchingTerrainVersion;
 }
 
+export function webcamStats(id: string) {
+	const list = readData<Webcam[]>(`${id}-webcams`);
+	return Array.isArray(list) && list.length
+		? { webcams: list.length, ...(list.some(canCount) ? { countableWebcams: true } : {}) }
+		: {};
+}
+
 export function syncCatalogFiles(id?: string): void {
 	const catalogue = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as Catalog;
 	const before = JSON.stringify(catalogue.resorts);
 	for (const resort of catalogue.resorts) {
 		if (id && resort.id !== id) continue;
 		resort.built = hasBuiltResort(resort.id);
-		const queueCameras = readData<unknown>(`${resort.id}-queues`);
-		const osmWebcams = readData<unknown>(`${resort.id}-webcams`);
-		const hasQueueCameras = Array.isArray(queueCameras) && queueCameras.length > 0;
-		if (hasQueueCameras) resort.cams = true;
-		else delete resort.cams;
-		const hasOsmWebcams = Array.isArray(osmWebcams) && osmWebcams.length > 0;
-		if (hasOsmWebcams) resort.webcams = osmWebcams.length;
+		const stats = webcamStats(resort.id);
+		if (stats.webcams) resort.webcams = stats.webcams;
 		else delete resort.webcams;
+		if (stats.countableWebcams) resort.countableWebcams = true;
+		else delete resort.countableWebcams;
 	}
 	const hasCatalogChanged = JSON.stringify(catalogue.resorts) !== before;
 	if (!hasCatalogChanged) return;

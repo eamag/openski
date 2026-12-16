@@ -1,42 +1,32 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { scoreColor, scoreWord, type PisteConditions } from '#lib/conditions/model.ts';
 	import { describeCode } from '#lib/conditions/weather.ts';
-	import { liftIcon, liftTypeLabel } from '#lib/format.ts';
 	import {
 		formatMeters,
-		formatPercent,
 		formatTemperature,
 		formatUnit,
 		formatWeekday,
 		t
 	} from '#lib/i18n/index.ts';
-	import { queueLevel, type QueueLevel } from '#lib/queues/wait.ts';
 	import { DIFFICULTY_RANK } from '#lib/resort/types.ts';
 	import { getNowFilterLevels } from '#lib/resort/difficulty.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { conditions, DAY_END, DAY_START } from '#lib/state/conditions.svelte.ts';
 	import type { SnapshotInput } from '#lib/snapshot.ts';
-	import { OPEN_FROM, OPEN_UNTIL, queues } from '#lib/state/queues.svelte.ts';
+	import { queues } from '#lib/state/queues.svelte.ts';
+	import { frameAt } from '#lib/queues/pictures.ts';
+	import { MAX_CAMERA_NAME_LENGTH } from '#lib/webcams/catalog.ts';
 	import { route } from '#lib/state/route.svelte.ts';
 	import { status } from '#lib/state/status.svelte.ts';
 	import HourStrip from '#lib/ui/HourStrip.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PisteBadge from '#lib/ui/PisteBadge.svelte';
-	import QueueProof from '#lib/ui/QueueProof.svelte';
+	import WebcamCounts from './WebcamCounts.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import StatusCredit from '#lib/ui/StatusCredit.svelte';
-
-	const QUEUE_REFRESH_INTERVAL_MS = 10 * 60_000;
-	const MIN_LIFT_LENGTH_FOR_QUEUE_MONITORING = 150;
-	const QUEUE_BADGE: Record<QueueLevel, string> = {
-		none: 'bg-good/15 text-good',
-		short: 'bg-warn/15 text-warn',
-		queue: 'bg-bad/15 text-bad',
-		long: 'bg-bad/15 text-bad'
-	};
 
 	type Level = 'all' | 'easy' | 'intermediate' | 'advanced';
 	const isLiftsTabRequested =
@@ -51,10 +41,8 @@
 	const hour = $derived(conditions.hour);
 
 	$effect(() => {
-		if (resort) {
-			void conditions.load();
-			void queues.init();
-		}
+		ask = { state: 'idle' };
+		if (resort) untrack(() => void conditions.load());
 	});
 
 	const days = $derived.by(() => {
@@ -159,47 +147,6 @@
 		void goto(resolve('/(app)/[resort]/route', { resort: page.params.resort ?? app.lastResort }));
 	}
 
-	const camerasFor = (liftId: string) =>
-		queues.cameras.flatMap((camera) =>
-			camera.regions.filter((r) => r.liftId === liftId).map((region) => ({ camera, region }))
-		);
-	const watched = $derived(
-		(resort?.data.lifts ?? [])
-			.map((lift, index) => ({ lift, index, views: camerasFor(lift.id) }))
-			.filter((x) => x.views.length)
-	);
-	const places = $derived(
-		queues.cameras.flatMap((camera) =>
-			camera.regions.filter((r) => !r.liftId).map((region) => ({ camera, region }))
-		)
-	);
-	const unwatched = $derived(
-		(resort?.data.lifts ?? []).filter(
-			(l) => l.length > MIN_LIFT_LENGTH_FOR_QUEUE_MONITORING && !queues.covered.has(l.id)
-		).length
-	);
-	const replay = $derived.by(() => {
-		const m = page.url.searchParams.get('queues')?.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/);
-		return m ? { date: m[1], time: m[2] } : undefined;
-	});
-	const frameTimes = $derived.by(() => {
-		const times = Object.values(queues.readings)
-			.map((r) => r.frame.time)
-			.sort();
-		if (!times.length) return null;
-		return times[0] === times[times.length - 1]
-			? times[0]
-			: `${times[0]}–${times[times.length - 1]}`;
-	});
-	let expandedRegionId = $state<string | null>(null);
-
-	$effect(() => {
-		if (tab !== 'lifts' || queues.phase !== 'idle' || !queues.cameras.length) return;
-		if (!queues.enabled && !replay) return;
-		const isStale = !queues.attempted || Date.now() - queues.attempted > QUEUE_REFRESH_INTERVAL_MS;
-		if (isStale) void queues.check(replay);
-	});
-
 	let ask = $state<{
 		state: 'idle' | 'busy' | 'done' | 'error';
 		prompt?: string;
@@ -210,20 +157,12 @@
 
 	function snapshotInput(): SnapshotInput | null {
 		if (!resort || !forecast || !hour) return null;
-		const tz = resort.data.timezone;
-		const parts = Object.fromEntries(
-			new Intl.DateTimeFormat('en-CA', {
-				timeZone: tz,
-				year: 'numeric',
-				month: '2-digit',
-				day: '2-digit',
-				hour: '2-digit',
-				minute: '2-digit',
-				hourCycle: 'h23'
-			})
-				.formatToParts(new Date())
-				.map((p) => [p.type, p.value])
-		);
+		queues.expire();
+		const cameras = Object.values(queues.readings).map(({ name, people, frame }) => ({
+			name: name.trim().slice(0, MAX_CAMERA_NAME_LENGTH) || t.now.webcam,
+			people,
+			frame: frame.time
+		}));
 		const day = forecast.hours.flatMap((h, k) =>
 			h.day === hour.day && h.hour >= DAY_START && h.hour <= DAY_END ? [{ h, k }] : []
 		);
@@ -232,17 +171,10 @@
 			0,
 			day.findIndex(({ k }) => k === conditions.index)
 		);
-		const busiest: Record<string, { people: number; wait: number; frame: string }> = {};
-		for (const r of Object.values(queues.readings)) {
-			if (!r.liftId) continue;
-			const seen = busiest[r.liftId];
-			if (!seen || r.people > seen.people)
-				busiest[r.liftId] = { people: r.people, wait: r.wait, frame: r.frame.time };
-		}
 		return {
 			resort: resort.id,
-			date: `${parts.year}-${parts.month}-${parts.day}`,
-			time: `${parts.hour}:${parts.minute}`,
+			...frameAt(new Date(), resort.data.timezone),
+			...(cameras.length ? { cameras } : {}),
 			level,
 			now,
 			hours: day.map(({ h }) => ({
@@ -273,11 +205,11 @@
 				];
 			}),
 			lifts: resort.data.lifts.map((l, i) => {
-				const q = busiest[l.id];
+				const q = queues.byLift[l.id];
 				return {
 					i,
 					open: status.lifts[i] ?? null,
-					...(q ? { people: q.people, waitS: q.wait, frame: q.frame } : {})
+					...(q ? { people: q.people, waitS: q.waitS, frame: q.frame.time } : {})
 				};
 			})
 		};
@@ -286,6 +218,8 @@
 	async function askAi() {
 		const input = snapshotInput();
 		if (!input || !resort) return;
+		const origin = resort;
+		const preference = level === 'all' ? '' : t.now.aiFilterPreference(activeFilterLabel);
 		ask = { state: 'busy' };
 		try {
 			const res = await fetch('/api/snapshot', {
@@ -297,18 +231,22 @@
 				url?: string;
 				message?: string;
 			} | null;
+			if (resort !== origin) return;
 			if (!res.ok || !body?.url) throw new Error(body?.message ?? `error ${res.status}`);
 			const prompt = t.now.aiPrompt(
 				resort.data.name,
 				body.url,
-				level === 'all' ? '' : t.now.aiFilterPreference(activeFilterLabel)
+				preference,
+				!!input.cameras?.length
 			);
-			const copied = await navigator.clipboard.writeText(prompt).then(
-				() => true,
-				() => false
-			);
-			ask = { state: 'done', prompt, url: body.url, copied };
+			const copied =
+				(await navigator.clipboard?.writeText(prompt).then(
+					() => true,
+					() => false
+				)) ?? false;
+			if (resort === origin) ask = { state: 'done', prompt, url: body.url, copied };
 		} catch (err) {
+			if (resort !== origin) return;
 			ask = {
 				state: 'error',
 				message: err instanceof TypeError ? t.now.noConnection : (err as Error).message
@@ -316,9 +254,6 @@
 		}
 	}
 
-	const minutes = (seconds: number) =>
-		seconds < 45 ? t.now.underOneMinute : t.now.aboutMinutes(Math.max(1, Math.round(seconds / 60)));
-	const people = (n: number) => t.now.peopleCount(n);
 	function windDescription(kmh: number): string {
 		if (kmh < 12) return t.now.windWord.calm;
 		if (kmh < 28) return t.now.windWord.breezy;
@@ -332,7 +267,7 @@
 		<div class="flex items-center gap-2">
 			<div class="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto min-[380px]:gap-1.5">
 				{#if tab === 'lifts'}
-					<h1 class="flex h-8 items-center text-[17px] font-semibold">{t.now.liftQueues}</h1>
+					<h1 class="flex h-8 items-center text-[17px] font-semibold">{t.now.peopleOnWebcams}</h1>
 				{/if}
 				{#each tab === 'pistes' ? days : [] as d (d.day)}
 					<button
@@ -426,14 +361,14 @@
 					{t.now.snapshotError(ask.message ?? '')}
 				</p>
 			{/if}
-		{:else if conditions.error}
+		{:else if tab !== 'lifts' && conditions.error}
 			<p class="mt-3 rounded-2xl bg-surface-2 px-3 py-3 text-sm text-ink-soft" role="alert">
 				{conditions.error}
 				<button class="ml-1 font-medium text-accent" onclick={() => conditions.load(true)}>
 					{t.common.retry}
 				</button>
 			</p>
-		{:else}
+		{:else if tab !== 'lifts'}
 			<div class="mt-3 h-12 animate-pulse rounded-2xl bg-surface-2"></div>
 			<p class="mt-2.5 text-[13px] text-ink-soft">
 				{t.now.calculatingConditions}
@@ -590,202 +525,10 @@
 					</a>.
 				</p>
 			{/if}
-		{:else if !queues.cameras.length}
-			<p class="pt-8 text-center text-sm text-ink-soft">
-				{t.now.noWebcams}
-			</p>
-			<a
-				href={resolve(`/contribute/webcam?resort=${resort?.data.id ?? ''}`)}
-				class="mx-auto mt-3 mb-6 flex h-11 w-fit items-center gap-2 rounded-2xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-			>
-				<Icon name="camera" size={17} />
-				{t.now.addWebcam}
-			</a>
 		{:else}
-			<div class="mt-3 rounded-3xl bg-surface-2 p-3">
-				{#if queues.phase === 'model'}
-					<p class="text-sm font-medium">
-						{t.now.gettingCounter(formatPercent(queues.progress))}
-					</p>
-					<div class="mt-2 h-1 overflow-hidden rounded-full bg-line">
-						<div
-							class="h-full rounded-full bg-accent transition-[width]"
-							style:width="{queues.progress * 100}%"
-						></div>
-					</div>
-				{:else if queues.phase !== 'idle'}
-					<p class="tabular flex items-center gap-2 text-sm font-medium">
-						<span class="size-2 animate-pulse rounded-full bg-accent"></span>
-						{queues.phase === 'looking'
-							? t.now.lookingForPictures
-							: t.now.countingPeople(queues.counted, queues.total)}
-					</p>
-				{:else}
-					{@const shut = queues.closed || (!replay && queues.afterHours())}
-					<div class="flex items-center gap-3">
-						<p class="min-w-0 flex-1 text-[13px] leading-snug text-ink-soft">
-							{#if shut}
-								<b class="font-semibold text-ink">{t.now.liftsShutTitle}</b>
-								{t.now.liftsShutDesc(OPEN_FROM, OPEN_UNTIL)}
-							{:else if queues.checked && frameTimes}
-								<b class="tabular font-semibold text-ink">{t.now.picturesFromTitle(frameTimes)}</b>
-								{t.now.picturesFromDesc}
-							{:else}
-								<b class="font-semibold text-ink">
-									{t.now.countPeopleTitle(queues.cameras.length)}
-								</b>
-								{t.now.countPeopleDesc}
-							{/if}
-						</p>
-						{#if !shut}
-							<button
-								class="flex h-10 shrink-0 items-center gap-1.5 rounded-2xl bg-accent px-3.5 text-sm font-semibold text-accent-ink"
-								onclick={() => queues.check(replay)}
-							>
-								<Icon name="users" size={16} />
-								{queues.checked ? t.now.checkAgain : t.now.check}
-							</button>
-						{/if}
-					</div>
-				{/if}
-				{#if queues.error}
-					<p class="mt-2 text-xs text-bad" role="alert">{queues.error}</p>
-				{/if}
-			</div>
-
-			<ul class="mt-1">
-				{#each watched as { lift, index, views } (lift.id)}
-					{@const r = queues.byLift[lift.id]}
-					{@const view = views.find((v) => v.region.id === r?.regionId) ?? views[0]}
-					{@const isProofExpanded = !!r && expandedRegionId === r.regionId}
-					{@const shut = status.lifts[index] === false}
-					<li class="border-t border-line first:border-t-0">
-						<button
-							class="flex w-full items-center gap-3 py-2.5 text-left"
-							aria-expanded={r ? isProofExpanded : undefined}
-							onclick={() => {
-								app.selection = { kind: 'lift', index };
-								if (r) expandedRegionId = isProofExpanded ? null : r.regionId;
-							}}
-						>
-							<span
-								class="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-surface"
-							>
-								<Icon name={liftIcon(lift.type)} size={18} />
-							</span>
-							<span class="min-w-0 flex-1">
-								<span class="block truncate text-[15px] font-medium">{lift.name}</span>
-								<span class="tabular block truncate text-xs text-ink-soft">
-									{#if r}
-										{shut
-											? t.now.inView(people(r.people), r.frame.time)
-											: t.now.waitingSummary(people(r.people), minutes(r.wait), r.frame.time)}
-									{:else if queues.failed.includes(view.camera.camera)}
-										{t.now.noPictureFromCamera(view.camera.name)}
-									{:else}
-										{shut ? t.now.closedToday : liftTypeLabel(lift)}{t.common
-											.separator}{t.now.cameraAt(view.camera.name)}
-									{/if}
-								</span>
-							</span>
-							{#if r}
-								<span
-									class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {shut
-										? 'bg-surface-2 text-ink-soft'
-										: QUEUE_BADGE[queueLevel(r.people)]}"
-								>
-									{shut ? t.now.closedToday : t.queues.level[queueLevel(r.people)]}
-								</span>
-								<span
-									class="shrink-0 text-ink-soft transition-transform {isProofExpanded
-										? 'rotate-90'
-										: ''}"
-								>
-									<Icon name="chevron" size={16} />
-								</span>
-							{/if}
-						</button>
-						{#if r && isProofExpanded}
-							<QueueProof reading={r} camera={view.camera} crop={queues.crops[r.regionId]} />
-						{/if}
-					</li>
-				{:else}
-					<li class="py-4 text-sm text-ink-soft">
-						{t.now.noWebcamLooksAtQueue}
-					</li>
-				{/each}
-			</ul>
-
-			{#if places.length}
-				<h2 class="mt-4 text-[13px] font-semibold">{t.now.aroundMountain}</h2>
-				<p class="text-xs text-ink-soft">{t.now.aroundMountainHint}</p>
-				<ul class="mt-1">
-					{#each places as { camera, region } (region.id)}
-						{@const r = queues.readings[region.id]}
-						{@const isProofExpanded = !!r && expandedRegionId === region.id}
-						<li class="border-t border-line first:border-t-0">
-							<button
-								class="flex w-full items-center gap-3 py-2.5 text-left"
-								aria-expanded={r ? isProofExpanded : undefined}
-								disabled={!r}
-								onclick={() => (expandedRegionId = isProofExpanded ? null : region.id)}
-							>
-								<span
-									class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft"
-								>
-									<Icon name="camera" size={17} />
-								</span>
-								<span class="min-w-0 flex-1">
-									<span class="block truncate text-[15px] font-medium">{region.label}</span>
-									<span class="tabular block truncate text-xs text-ink-soft">
-										{#if r}
-											{camera.name}{camera.source.kind === 'still' && camera.source.rotates
-												? t.now.turningCamera
-												: ''}{t.common.separator}{r.frame.time}
-										{:else if queues.failed.includes(camera.camera)}
-											{t.now.noPictureFromGenericCamera}
-										{:else}
-											{camera.name}
-										{/if}
-									</span>
-								</span>
-								{#if r}
-									<span
-										class="tabular shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold"
-									>
-										{people(r.people)}
-									</span>
-									<span
-										class="shrink-0 text-ink-soft transition-transform {isProofExpanded
-											? 'rotate-90'
-											: ''}"
-									>
-										<Icon name="chevron" size={16} />
-									</span>
-								{/if}
-							</button>
-							{#if r && isProofExpanded}
-								<QueueProof reading={r} {camera} crop={queues.crops[region.id]} />
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-
-			{#if watched.length}
-				<p class="mt-2 text-[11px] leading-relaxed text-ink-soft">
-					{t.now.unwatchedSummary(unwatched)}
-					{t.now.queueDisclaimer}
-				</p>
-			{/if}
-			<StatusCredit class="mt-2" />
-			<a
-				href={resolve(`/contribute/webcam?resort=${resort?.data.id ?? ''}`)}
-				class="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line text-sm font-medium"
-			>
-				<Icon name="camera" size={17} />
-				{t.now.addWebcamOrArea}
-			</a>
+			{#key resort.id}
+				<WebcamCounts {resort} />
+			{/key}
 		{/if}
 	</Sheet>
 {/if}

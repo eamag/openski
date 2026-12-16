@@ -56,6 +56,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 						canWrite
 					}
 				: null,
+			authConfigured: !!locals.auth,
 			server: osmWeb,
 			isSandbox: isOsmSandbox,
 			readiness: {

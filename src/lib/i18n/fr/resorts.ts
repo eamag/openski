@@ -2,7 +2,7 @@ import type { Messages } from '../en/index.ts';
 import { formatUnit, plural } from '../intl.ts';
 
 export const resorts: Messages['resorts'] = {
-	tagline: 'État des pistes et files d’attente',
+	tagline: 'État des pistes et personnes sur les webcams',
 	backToMap: 'Retour au plan',
 	searchPlaceholder: 'Rechercher parmi 4\u00A0000 domaines skiables…',
 	searchAria: 'Rechercher un domaine skiable',

@@ -453,7 +453,7 @@
 
 	$effect(() => {
 		const id = app.resort?.id ?? null;
-		untrack(() => webcams.load(id));
+		if (id && onMapScreen) untrack(() => void webcams.load(id));
 	});
 
 	$effect(() => {

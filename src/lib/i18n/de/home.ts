@@ -6,7 +6,7 @@ export const home: Messages['home'] = {
 	useLocation: 'Skigebiet in der Nähe finden',
 	chooseFromList: 'Skigebiet auswählen',
 	previewSoelden: 'Sölden ansehen',
-	previewSoeldenHint: 'Live-Liftstatus, Webcam-Warteschlangen & Routen',
+	previewSoeldenHint: 'Live-Liftstatus, Personen auf Webcams & Routen',
 	findingNearby: 'Skigebiet in deiner Nähe wird gesucht…',
 	opening: 'Karte wird geöffnet…',
 	locationFailed:

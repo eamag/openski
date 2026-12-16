@@ -1,4 +1,4 @@
-import type { LiftKind, ResortStatus } from './intermaps.ts';
+import type { LiftKind, ResortStatus, StatusGap } from './intermaps.ts';
 
 export const skiamadeUrl = (path: string) => `https://www.skiamade.com/en/ski-areas/${path}`;
 
@@ -35,6 +35,16 @@ type Page = keyof typeof PAGES;
 export const SKIAMADE_PAGES: string[] = Object.values(PAGES).map(skiamadeUrl);
 export const skiamadeUrls = (...pages: Page[]): string[] => pages.map((p) => skiamadeUrl(PAGES[p]));
 
+/** Area slug: the suffix of `facilities-stubnerkogel`, otherwise the segment before `facilities`. */
+export function skiamadeAreaFromUrl(url: string): string {
+	const parts = new URL(url).pathname.split('/').filter(Boolean);
+	const facilitiesIdx = parts.findIndex((p) => p === 'facilities' || p.startsWith('facilities-'));
+	if (facilitiesIdx < 0) return parts[parts.length - 1] ?? 'unknown';
+	const part = parts[facilitiesIdx] ?? '';
+	if (part.startsWith('facilities-')) return part.slice('facilities-'.length);
+	return parts[facilitiesIdx - 1] ?? 'unknown';
+}
+
 function decode(s: string): string {
 	return s
 		.replace(/&nbsp;/g, ' ')
@@ -52,31 +62,58 @@ function liftKind(row: string): LiftKind {
 	return 'other';
 }
 
-const SKIAMADE_OPEN_STATE = 'open';
-
-export function parseSkiamade(html: string): ResortStatus {
+function parseSkiamadeLifts(html: string): ResortStatus['lifts'] {
 	const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [];
 	const lifts: ResortStatus['lifts'] = [];
 	const seen = new Set<string>();
 	for (const row of rows) {
 		const name = decode(row.match(/live-infos-table__name"[^>]*>\s*([^<]+?)\s*</)?.[1] ?? '');
-		const state = row.match(/#state-(open|closed)\b/)?.[1];
-		if (!name || !state || seen.has(name)) continue;
-		seen.add(name);
-		const isOpen = state === SKIAMADE_OPEN_STATE;
-		lifts.push({ name, kind: liftKind(row), open: isOpen });
+		const state = row.match(/#state-([\w-]+)/)?.[1];
+		if (
+			!name ||
+			(state !== 'open' && state !== 'opened' && state !== 'closed' && state !== 'preparation')
+		)
+			continue;
+		const open = state === 'open' || state === 'opened';
+		// Repeated markup is common. Keep opposing reports for the matcher.
+		const key = `${name}/${open}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		lifts.push({ name, kind: liftKind(row), open });
 	}
+	return lifts;
+}
+
+export function parseSkiamade(html: string): ResortStatus {
+	const lifts = parseSkiamadeLifts(html);
 	if (!lifts.length) throw new Error('unexpected status format');
 	return { at: new Date().toISOString(), lifts, pistes: [] };
 }
 
-export function parseSkiamadePages(htmls: string[]): ResortStatus {
-	const byName = new Map<string, ResortStatus['lifts'][number]>();
-	for (const html of htmls) {
-		for (const lift of parseSkiamade(html).lifts) {
-			if (!byName.has(lift.name)) byName.set(lift.name, lift);
+export type SkiamadePageInput =
+	{ area: string; html: string } | { area: string; reason: 'unavailable' };
+
+export function parseSkiamadePages(inputs: SkiamadePageInput[]): ResortStatus {
+	const gaps: StatusGap[] = [];
+	// Keep each area's reports so the matcher can withhold conflicting states.
+	const lifts: ResortStatus['lifts'] = [];
+	for (const input of inputs) {
+		if ('reason' in input) {
+			gaps.push({ area: input.area, reason: input.reason });
+			continue;
 		}
+		const pageLifts = parseSkiamadeLifts(input.html);
+		if (!pageLifts.length) {
+			gaps.push({ area: input.area, reason: 'unreadable' });
+			continue;
+		}
+		lifts.push(...pageLifts);
 	}
-	if (!byName.size) throw new Error('unexpected status format');
-	return { at: new Date().toISOString(), lifts: [...byName.values()], pistes: [] };
+	if (!lifts.length) throw new Error('unexpected status format');
+	return {
+		at: new Date().toISOString(),
+		lifts,
+		pistes: [],
+		...(gaps.length ? { gaps } : {})
+	};
 }

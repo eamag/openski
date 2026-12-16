@@ -29,7 +29,6 @@
 	let { children }: LayoutProps = $props();
 
 	const resortId = $derived(page.params.resort ?? '');
-	let lastInitResortId = $state<string | null>(null);
 	let catalogEntry = $state<TitledResort | null>(null);
 	let MapComponent = $state.raw<typeof ResortMapComponent | null>(null);
 
@@ -84,8 +83,6 @@
 	$effect(() => {
 		const resort = app.resort;
 		if (!resort) return;
-		if (lastInitResortId === resort.id) return;
-		lastInitResortId = resort.id;
 		untrack(() => {
 			void progress.init(resort);
 			void tracking.checkDraft();
@@ -94,7 +91,6 @@
 			} else {
 				void conditions.load();
 			}
-			void queues.init();
 			void status.load();
 			const simulationSpeedParam = page.url.searchParams.get('sim');
 			if (simulationSpeedParam !== null) {
@@ -116,6 +112,23 @@
 		return () => {
 			clearInterval(timer);
 			document.removeEventListener('visibilitychange', refreshLiveStatusWhenVisible);
+		};
+	});
+
+	$effect(() => {
+		const id = page.route.id;
+		if (!app.resort || (id !== '/(app)/[resort]/route' && id !== '/(app)/[resort]/now')) return;
+		untrack(() => void queues.init());
+	});
+
+	$effect(() => {
+		if (!queues.checked) return;
+		const expire = () => queues.expire();
+		const timer = setInterval(expire, 60_000);
+		document.addEventListener('visibilitychange', expire);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', expire);
 		};
 	});
 

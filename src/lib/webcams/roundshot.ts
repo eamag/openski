@@ -1,5 +1,5 @@
 import { APP_USER_AGENT } from '#lib/identity.ts';
-import { measureCors } from './jpeg.ts';
+import { fetchJpegDimensions, measureCors } from './jpeg.ts';
 import type { ResolvedWebcam, WebcamAdapter } from './types.ts';
 
 const DEFAULT_UPDATE_INTERVAL_MS = 600_000;
@@ -77,7 +77,7 @@ export const roundshotAdapter: WebcamAdapter = {
 		]);
 
 		if (!settingsRes.ok || !structureRes.ok) {
-			throw new Error(`Failed to load Roundshot metadata from ${baseUrl}`);
+			return resolveBackendCamera(url, fetchFn, baseUrl);
 		}
 
 		const settings = (await settingsRes.json()) as RoundshotSettings;
@@ -151,3 +151,53 @@ export const roundshotAdapter: WebcamAdapter = {
 		};
 	}
 };
+
+const BACKEND_UPDATE_INTERVAL_MIN = 10;
+
+/**
+ * Roundshot's shared backend (`backend.roundshot.com/cams/<id>/full`) serves no
+ * settings.json or structure.json: the page URL redirects straight to the newest
+ * picture. The `<id>/quarter` and `<id>/full` URLs stay valid and always point at
+ * the current picture, so they are used directly after a liveness probe.
+ */
+async function resolveBackendCamera(
+	url: URL,
+	fetchFn: typeof fetch,
+	failedBaseUrl: string
+): Promise<ResolvedWebcam> {
+	const failure = `Failed to load Roundshot metadata from ${failedBaseUrl}`;
+	const cameraId = url.pathname.match(/^\/cams?\/(\d+)/)?.[1];
+	if (!cameraId) throw new Error(failure);
+
+	const quarter = new URL(`${url.origin}/cams/${cameraId}/quarter`);
+	const probe = await fetchFn(quarter, {
+		method: 'HEAD',
+		headers: { 'User-Agent': APP_USER_AGENT }
+	});
+	if (!probe.ok) throw new Error(failure);
+
+	const full = new URL(`${url.origin}/cams/${cameraId}/full`);
+	const { width, height } = await fetchJpegDimensions(full.href, fetchFn);
+	return {
+		provider: 'roundshot',
+		cameraId,
+		canonicalPageUrl: full.href,
+		name: cameraId,
+		imageUrl: quarter.href,
+		fullImageUrl: full.href,
+		archiveUrlPattern: null,
+		archiveTimeStepMin: BACKEND_UPDATE_INTERVAL_MIN,
+		archiveHistoryDays: null,
+		width,
+		height,
+		panorama: true,
+		tileLayout: null,
+		position: null,
+		elevation: null,
+		viewingDirection: null,
+		fieldOfView: null,
+		cors: await measureCors(quarter.href, fetchFn),
+		updateIntervalMin: BACKEND_UPDATE_INTERVAL_MIN,
+		newestPictureTime: null
+	};
+}

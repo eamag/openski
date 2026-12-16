@@ -12,8 +12,8 @@ export interface CatalogResort {
 	km: number;
 	pisteKm?: Partial<Record<Difficulty, number>>;
 	built: boolean;
-	cams?: boolean;
 	webcams?: number;
+	countableWebcams?: boolean;
 	skimap?: number;
 	web?: string;
 	osk: string;

@@ -207,6 +207,7 @@ export function matchStatus(
 	});
 	pairs.sort((x, y) => y.score - x.score);
 	const claimedBy = new Map<number, number>();
+	const shared = new Set<number>();
 	const chosen = new Map<number, { f: number[]; score: number }>();
 	const sameLift = (m1: number, m2: number, f: number) =>
 		mine[m1].core === mine[m2].core && (mine[m1].section === mine[m2].section || !feed[f].section);
@@ -222,13 +223,19 @@ export function matchStatus(
 		}
 		chosen.set(m, { f: [f], score });
 		if (owner === undefined) claimedBy.set(f, m);
+		else shared.add(f);
 	}
 	const liftFeedMatched = new Array(status.lifts.length).fill(false);
 	const liftOpen = lifts.map((_, m) => {
 		const got = chosen.get(m);
 		if (!got) return null;
+		// A lone report cannot identify which same-name lift was in a missing area.
+		if (status.gaps?.length && got.f.length === 1 && shared.has(got.f[0])) return null;
 		for (const f of got.f) liftFeedMatched[f] = true;
-		return got.f.every((f) => status.lifts[f].open);
+		// Same-name reports that conflict (distinct areas or sections) stay unknown
+		// instead of guessing one report for every lift with that name.
+		const open = status.lifts[got.f[0]].open;
+		return got.f.every((f) => status.lifts[f].open === open) ? open : null;
 	});
 
 	const byNum = new Map<string, boolean>();

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -63,7 +64,7 @@
 	});
 
 	$effect(() => {
-		if (resort && !conditions.terrain) void conditions.load();
+		if (resort && !conditions.terrain) untrack(() => void conditions.load());
 	});
 
 	function show(index: number) {

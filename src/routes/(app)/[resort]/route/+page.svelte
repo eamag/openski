@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { formatDistance, formatDuration, formatList, formatMeters, t } from '#lib/i18n/index.ts';
-	import { trackRouteCalculated } from '#lib/analytics.ts';
+	import { trackPlannerOpened, trackRouteAttempt } from '#lib/analytics.ts';
 	import { liftIcon } from '#lib/format.ts';
 	import {
 		placeKey,
@@ -38,38 +39,43 @@
 	const result = $derived(route.result);
 
 	$effect(() => {
-		if (resort && route.prefs.preferGoodSnow) void conditions.load();
+		if (resort && route.prefs.preferGoodSnow) untrack(() => void conditions.load());
 	});
 
 	$effect(() => {
 		if (route.from.kind === 'me' || route.to?.kind === 'me') location.start();
 	});
 
-	$effect(() => {
-		const currentResort = resort;
-		const calculated = result;
-		const toPlace = route.to;
-		if (!currentResort || !calculated || !toPlace) return;
-		const routeKey = [
-			currentResort.id,
+	const attemptKey = $derived.by(() => {
+		if (!resort || !route.to || !route.canCalculate) return '';
+		return [
+			resort.id,
 			placeKey(route.from),
-			placeKey(toPlace),
+			placeKey(route.to),
 			route.prefs.maxDifficulty,
 			route.prefs.avoidDragLifts,
 			route.prefs.avoidFlats,
 			route.prefs.preferGoodSnow,
 			route.ignoreClosures
 		].join(':');
-		trackRouteCalculated({
-			resort: currentResort.id,
-			key: routeKey,
-			fromKind: route.from.kind,
-			toKind: toPlace.kind,
-			maxDifficulty: route.prefs.maxDifficulty,
-			durationS: calculated.time,
-			lengthM: calculated.length,
-			steps: calculated.steps.length
-		});
+	});
+
+	$effect(() => {
+		if (resort) trackPlannerOpened({ resort: resort.id });
+	});
+
+	$effect(() => {
+		if (!resort || !route.to || !attemptKey) return trackRouteAttempt(null, null);
+		trackRouteAttempt(
+			{
+				resort: resort.id,
+				key: attemptKey,
+				fromKind: route.from.kind,
+				toKind: route.to.kind,
+				maxDifficulty: route.prefs.maxDifficulty
+			},
+			result
+		);
 	});
 
 	function focusOnMount(element: HTMLInputElement) {
@@ -122,10 +128,8 @@
 					? t.route.down(formatMeters(step.down))
 					: t.route.up(formatMeters(step.up))
 			);
-			const queueEstimate =
-				resort && queues.liftWait ? queues.byLift[resort.data.lifts[step.owner].id] : undefined;
-			if (queueEstimate)
-				parts.push(t.route.waitingAt(queueEstimate.people, queueEstimate.frame.time));
+			const estimate = resort && queues.byLift[resort.data.lifts[step.owner].id];
+			if (estimate) parts.push(t.route.waitingAt(estimate.people, estimate.frame.time));
 		} else if (step.down > MIN_SIGNIFICANT_DROP_METRES) {
 			parts.push(t.route.down(formatMeters(step.down)));
 		}
@@ -235,10 +239,7 @@
 				<button
 					class="chip {route.prefs.preferGoodSnow ? 'on' : ''}"
 					aria-pressed={route.prefs.preferGoodSnow}
-					onclick={() => {
-						route.setPrefs({ preferGoodSnow: !route.prefs.preferGoodSnow });
-						void conditions.load();
-					}}
+					onclick={() => route.setPrefs({ preferGoodSnow: !route.prefs.preferGoodSnow })}
 				>
 					{t.route.bestConditions}
 				</button>

@@ -1,3 +1,4 @@
+import { webcamStats } from './catalog-files.ts';
 import { APP_USER_AGENT } from '#lib/identity.ts';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs';
@@ -527,16 +528,6 @@ async function main() {
 	const isBuilt = (slug: string): boolean =>
 		fs.existsSync(`static/data/${slug}.json`) && fs.existsSync(`static/data/${slug}-terrain.json`);
 
-	const webcamCount = (slug: string): number => {
-		const file = `static/data/${slug}-webcams.json`;
-		if (!fs.existsSync(file)) return 0;
-		try {
-			return (JSON.parse(fs.readFileSync(file, 'utf8')) as unknown[]).length;
-		} catch {
-			return 0;
-		}
-	};
-
 	console.log('\n--- building catalog ---');
 	const resorts: CatalogResort[] = [];
 	for (const info of areaInfos) {
@@ -559,7 +550,6 @@ async function main() {
 			pisteKm[difficulty] = Math.round(((pisteKm[difficulty] ?? 0) + length) * 10) / 10;
 		}
 
-		const webcams = webcamCount(slug);
 		const skimap = Number(area.sources?.find((s) => s.type === 'skimap.org')?.id);
 		const web = area.websites?.find((w) => /^https?:\/\//.test(w));
 		const resort: CatalogResort = {
@@ -574,8 +564,7 @@ async function main() {
 			km: Math.round(km * 10) / 10,
 			...(Object.keys(pisteKm).length ? { pisteKm } : {}),
 			built: isBuilt(slug),
-			...(fs.existsSync(`static/data/${slug}-queues.json`) ? { cams: true } : {}),
-			...(webcams ? { webcams } : {}),
+			...webcamStats(slug),
 			...(skimap > 0 ? { skimap } : {}),
 			...(web ? { web } : {}),
 			osk: id

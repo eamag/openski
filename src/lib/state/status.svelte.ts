@@ -6,6 +6,11 @@ import { app } from './app.svelte.ts';
 const STATUS_REFRESH_INTERVAL_MS = 10 * 60_000;
 const MAX_FEED_AGE_MS = 12 * 3600_000;
 
+function isRecent(data: ResortStatus) {
+	const age = Date.now() - Date.parse(data.at);
+	return age < MAX_FEED_AGE_MS;
+}
+
 class StatusState {
 	data = $state.raw<ResortStatus | null>(null);
 	missing = $state(false);
@@ -16,6 +21,7 @@ class StatusState {
 	reset(): void {
 		this.data = null;
 		this.missing = false;
+		this.stale = false;
 		this.asked = 0;
 		this.askedFor = null;
 	}
@@ -30,19 +36,23 @@ class StatusState {
 		}
 		this.askedFor = resort.id;
 		this.asked = Date.now();
+		// A response is stale once the resort changed again: dropping it keeps another
+		// resort's statuses from overwriting the one currently shown.
+		const isStale = () => this.askedFor !== resort.id || app.resort !== resort;
 		try {
 			const res = await fetch(resolve('/api/status/[resort]', { resort: resort.id }));
 			if (!res.ok) throw new Error(String(res.status));
 			const data = (await res.json()) as ResortStatus;
-			const feedAgeMs = Date.now() - new Date(data.at).getTime();
-			const isFeedRecent = feedAgeMs < MAX_FEED_AGE_MS;
-			this.data = isFeedRecent ? data : null;
+			if (isStale()) return;
+			this.data = isRecent(data) ? data : null;
 			this.missing = !this.data;
 			this.stale = res.headers.get('x-from-cache') === '1';
 			if (this.stale) this.asked = 0;
 		} catch {
+			if (isStale()) return;
+			if (this.data && !isRecent(this.data)) this.data = null;
 			this.missing = !this.data;
-			if (this.data) this.stale = true;
+			this.stale = !!this.data;
 			this.asked = 0;
 		}
 	}

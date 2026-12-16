@@ -1,7 +1,7 @@
 import { formatUnit, plural } from '../intl.ts';
 
 export const resorts = {
-	tagline: 'Piste conditions & lift queues',
+	tagline: 'Piste conditions & people on webcams',
 	backToMap: 'Back to map',
 	searchPlaceholder: 'Search 4,000 ski areas by name…',
 	searchAria: 'Search ski areas',

@@ -4,7 +4,7 @@ if (!isValidAction) {
 	throw new Error('Use bun run data:fetch or bun run data with an optional resort slug.');
 }
 const FETCH_PIPELINE_STEPS = ['fetch-osm', 'fetch-dem'];
-const BUILD_PIPELINE_STEPS = ['build-resort', 'build-terrain', 'build-queues'];
+const BUILD_PIPELINE_STEPS = ['build-resort', 'build-terrain'];
 const pipelineSteps = action === 'fetch' ? FETCH_PIPELINE_STEPS : BUILD_PIPELINE_STEPS;
 
 for (const step of pipelineSteps) {

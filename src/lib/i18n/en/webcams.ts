@@ -5,6 +5,6 @@ export const webcams = {
 	showPicture: 'Show the picture',
 	heavyHint: '(a few MB)',
 	openPage: 'Open webcam page',
-	countQueues: 'Count lift queues on this webcam',
+	countQueues: 'Count people on the webcams',
 	pictureAlt: (name: string) => `Current picture of the ${name} webcam`
 };

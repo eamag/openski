@@ -113,11 +113,13 @@ class ProgressState {
 		if (this.loadedFor === resort.id) return;
 		this.loadedFor = resort.id;
 		const [sessions, manual] = await Promise.all([loadSessions(), loadManual(resort.id)]);
+		if (app.resort !== resort) return;
 		this.manual = manual;
 		let changed = false;
 		for (const s of sessions) {
 			if (s.resort !== resort.id || s.match.version === resort.data.version) continue;
 			const points = await loadPoints(s.id);
+			if (app.resort !== resort) return;
 			if (!points.length) continue;
 			const m = matchTrack(resort, points);
 			s.match = { version: resort.data.version, edges: m.edges, lifts: m.lifts };
@@ -126,7 +128,7 @@ class ProgressState {
 		}
 		this.sessions = sessions;
 		if (changed) await saveSessions(sessions);
-		this.ready = true;
+		if (app.resort === resort) this.ready = true;
 	}
 
 	async addSession(

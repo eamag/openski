@@ -1,8 +1,15 @@
+import { PEOPLE_COUNT_CAMERA_LIMIT, MAX_CAMERA_NAME_LENGTH } from '#lib/webcams/catalog.ts';
 import { LIGHTS, scoreWord, SURFACES } from '#lib/conditions/model.ts';
 import { en } from '#lib/i18n/en/index.ts';
 import { describeCode } from '#lib/conditions/weather.ts';
 import type { ResortData } from '#lib/resort/types.ts';
-import type { SnapshotHour, SnapshotInput, SnapshotLift, SnapshotPiste } from '#lib/snapshot.ts';
+import type {
+	SnapshotCamera,
+	SnapshotHour,
+	SnapshotInput,
+	SnapshotLift,
+	SnapshotPiste
+} from '#lib/snapshot.ts';
 
 export const SNAPSHOT_KEEP_MS = 7 * 24 * 3600_000;
 
@@ -13,6 +20,17 @@ const num = (v: unknown, lo: number, hi: number): number => {
 		throw new Error('a number is out of range');
 	return Math.round(v * 10) / 10;
 };
+const whole = (v: unknown, lo: number, hi: number): number => {
+	if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi)
+		throw new Error('a whole number is out of range');
+	return v;
+};
+const clock = (v: unknown): string => {
+	if (typeof v !== 'string' || !/^\d{2}:\d{2}$/.test(v)) throw new Error('a HH:MM time');
+	const [h, m] = v.split(':').map(Number);
+	if (h > 23 || m > 59) throw new Error('a HH:MM time');
+	return v;
+};
 const bool = (v: unknown): boolean | null => (v === true ? true : v === false ? false : null);
 
 export function parseSnapshot(body: unknown, data: ResortData): SnapshotInput {
@@ -20,7 +38,7 @@ export function parseSnapshot(body: unknown, data: ResortData): SnapshotInput {
 	if (body.resort !== data.id) throw new Error('wrong resort');
 	if (typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date))
 		throw new Error('date');
-	if (typeof body.time !== 'string' || !/^\d{2}:\d{2}$/.test(body.time)) throw new Error('time');
+	const time = clock(body.time);
 	// Older clients sent European colours.
 	const legacy: Record<string, SnapshotInput['level']> = {
 		blue: 'easy',
@@ -50,12 +68,12 @@ export function parseSnapshot(body: unknown, data: ResortData): SnapshotInput {
 			code: num(h.code, 0, 99)
 		};
 	});
-	const now = num(body.now, 0, Math.max(0, hours.length - 1));
+	const now = whole(body.now, 0, Math.max(0, hours.length - 1));
 	if (!Array.isArray(body.pistes) || body.pistes.length > data.pistes.length)
 		throw new Error('pistes');
 	const pistes: SnapshotPiste[] = body.pistes.map((p: unknown) => {
 		if (!isObject(p)) throw new Error('piste');
-		const i = num(p.i, 0, data.pistes.length - 1);
+		const i = whole(p.i, 0, data.pistes.length - 1);
 		const surface = SURFACES.find((s) => s === p.surface);
 		const light = LIGHTS.find((s) => s === p.light);
 		if (!surface || !light) throw new Error('surface or light');
@@ -74,13 +92,37 @@ export function parseSnapshot(body: unknown, data: ResortData): SnapshotInput {
 	if (!Array.isArray(body.lifts) || body.lifts.length > data.lifts.length) throw new Error('lifts');
 	const lifts: SnapshotLift[] = body.lifts.map((l: unknown) => {
 		if (!isObject(l)) throw new Error('lift');
-		const out: SnapshotLift = { i: num(l.i, 0, data.lifts.length - 1), open: bool(l.open) };
+		const out: SnapshotLift = { i: whole(l.i, 0, data.lifts.length - 1), open: bool(l.open) };
 		if (l.people !== undefined) out.people = num(l.people, 0, 5000);
 		if (l.waitS !== undefined) out.waitS = num(l.waitS, 0, 36000);
 		if (typeof l.frame === 'string' && /^\d{2}:\d{2}$/.test(l.frame)) out.frame = l.frame;
 		return out;
 	});
-	return { resort: data.id, date: body.date, time: body.time, level, hours, now, pistes, lifts };
+	let cameras: SnapshotCamera[] | undefined;
+	if (body.cameras !== undefined) {
+		if (!Array.isArray(body.cameras) || body.cameras.length > PEOPLE_COUNT_CAMERA_LIMIT)
+			throw new Error('cameras');
+		cameras = body.cameras.map((c: unknown) => {
+			if (!isObject(c)) throw new Error('camera');
+			if (typeof c.name !== 'string') throw new Error('camera name');
+			const name = c.name.trim();
+			if (!name || name.length > MAX_CAMERA_NAME_LENGTH) throw new Error('camera name');
+			const camera: SnapshotCamera = { name, people: whole(c.people, 0, 5000) };
+			if (c.frame !== undefined) camera.frame = clock(c.frame);
+			return camera;
+		});
+	}
+	return {
+		resort: data.id,
+		date: body.date,
+		time,
+		level,
+		hours,
+		now,
+		pistes,
+		lifts,
+		cameras
+	};
 }
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -99,6 +141,12 @@ const LEVEL_RANKS: Record<SnapshotInput['level'], string[]> = {
 	advanced: ['advanced', 'expert', 'freeride']
 };
 const cell = (s: string) => s.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+/** Camera names arrive in the request body, so keep them plain text in the table. */
+const mdText = (s: string) =>
+	s
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/([[\]`*<|\\])/g, '\\$1');
 const MAX_PISTES_IN_ASSISTANT_REPORT = 80;
 const NEAR_PEAK_SCORE_THRESHOLD = 4;
 const minutes = (s: number) => (s < 90 ? 'under 2 min' : `about ${Math.round(s / 60)} min`);
@@ -116,13 +164,18 @@ export function renderSnapshot(data: ResortData, s: SnapshotInput, origin: strin
 				: (p.title ?? 'Unnamed piste');
 	};
 	const at = s.hours[s.now];
+	const cameras = s.cameras ?? [];
+	const liftCounted = s.lifts.some((l) => l.people != null || l.waitS != null);
 	const out: string[] = [];
 	out.push(`# ${data.name} at ${s.time} on ${s.date}`);
 	out.push('');
 	out.push(
 		`A snapshot from openski.org (${app}), made by a rider looking at the resort. Piste conditions are estimates ` +
 			`from the weather forecast, the sun and the terrain (0 = poor, 100 = great); open and closed come from the ` +
-			`resort's live status feed; lift queues were counted on webcams.`
+			`resort's live status feed` +
+			(liftCounted ? '; some lift waits were estimated from webcams' : '') +
+			(cameras.length ? '; people were counted in whole webcam pictures' : '') +
+			`.`
 	);
 	out.push('');
 	out.push(
@@ -191,21 +244,46 @@ export function renderSnapshot(data: ResortData, s: SnapshotInput, origin: strin
 		);
 
 	out.push('', '## Lifts', '');
-	out.push('| Lift | Open | Queue on webcam | Link |');
-	out.push('|---|---|---|---|');
+	out.push(liftCounted ? '| Lift | Open | Estimated queue | Link |' : '| Lift | Open | Link |');
+	out.push(liftCounted ? '|---|---|---|---|' : '|---|---|---|');
 	const lifts = [...s.lifts].sort(
 		(a, b) =>
 			Number(a.open === false) - Number(b.open === false) ||
 			Number(b.people != null) - Number(a.people != null)
 	);
 	for (const l of lifts) {
-		const queue =
-			l.people != null
-				? `${l.people} ${l.people === 1 ? 'person' : 'people'}${l.waitS != null ? `, ${minutes(l.waitS)}` : ''}${l.frame ? ` (${l.frame})` : ''}`
-				: '';
+		const cols = [
+			cell(data.lifts[l.i].name),
+			l.open === true ? 'yes' : l.open === false ? 'closed' : 'not reported'
+		];
+		if (liftCounted)
+			cols.push(
+				l.people != null
+					? `${l.people} ${l.people === 1 ? 'person' : 'people'}${l.waitS != null ? `, ${minutes(l.waitS)}` : ''}${l.frame ? ` (${l.frame})` : ''}`
+					: l.waitS != null
+						? minutes(l.waitS)
+						: 'not counted'
+			);
+		cols.push(liftLink(l.i));
+		out.push(`| ${cols.join(' | ')} |`);
+	}
+
+	if (cameras.length) {
 		out.push(
-			`| ${cell(data.lifts[l.i].name)} | ${l.open === true ? 'yes' : l.open === false ? 'closed' : 'not reported'} | ${queue} | ${liftLink(l.i)} |`
+			'',
+			'## Webcam counts',
+			'',
+			`Everyone visible in one whole webcam picture, so a count is not any single lift's queue.`,
+			''
 		);
+		const anyFrame = cameras.some((c) => c.frame != null);
+		out.push(`| Webcam | People in view${anyFrame ? ' | Picture time' : ''} |`);
+		out.push(anyFrame ? '|---|---|---|' : '|---|---|');
+		for (const c of cameras) {
+			const cols = [mdText(c.name), String(c.people)];
+			if (anyFrame) cols.push(c.frame ?? 'unknown');
+			out.push(`| ${cols.join(' | ')} |`);
+		}
 	}
 
 	const closed = s.pistes.filter((p) => p.open === false);

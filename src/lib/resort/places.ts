@@ -16,6 +16,11 @@ export function poiTypeLabel(type: string): string {
 		: type[0].toUpperCase() + type.slice(1).replace(/_/g, ' ');
 }
 
+/** Different places may share a node, e.g. a lift station and the start of a piste. */
+export function nodesOverlap(from: readonly number[], to: readonly number[]): boolean {
+	return from.some((node) => to.includes(node));
+}
+
 export function placeKey(p: Place | null): string {
 	if (!p) return '';
 	switch (p.kind) {

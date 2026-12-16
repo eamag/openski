@@ -9,7 +9,10 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const BOT_USER_AGENT = /(bot|crawl|spider|slurp|cloudflare-ai-search)/i;
 const ALLOWED_EVENTS = new Set([
 	'page_view',
+	'planner_opened',
+	'route_started',
 	'route_calculated',
+	'route_failed',
 	'offline_saved',
 	'queue_checked',
 	'osm_edit',

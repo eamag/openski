@@ -15,8 +15,8 @@ The public map needs no settings. OpenStreetMap sign-in needs an OAuth app and t
 - Use `127.0.0.1`, not `localhost`: OpenStreetMap accepts plain-HTTP redirect URIs only on `127.0.0.1`.
 - `.env`, `.env.*` (except `.env.example`) and `.dev.vars*` are gitignored. Wrangler reads `.dev.vars`
   for local Worker secrets.
-- The people counter's WebAssembly runtime does not load under `vite dev`: try lift queues on the built
-  worker (`bun run build && bun run preview`).
+- The built worker (`bun run build && bun run preview`) is a good way to test the people counter's
+  WebAssembly runtime.
 
 ## Scripts
 
@@ -25,6 +25,7 @@ The public map needs no settings. OpenStreetMap sign-in needs an OAuth app and t
 | `bun run dev`                      | Vite dev server                                                           |
 | `bun run check`                    | Worker types, `svelte-kit sync` and `svelte-check`                        |
 | `bun run lint` / `bun run format`  | Prettier and ESLint                                                       |
+| `bun test`                         | The unit tests in `src/`                                                  |
 | `bun run build`                    | Production build into `.svelte-kit/cloudflare`                            |
 | `bun run preview`                  | The built worker at `http://127.0.0.1:4173`                               |
 | `bun run gen`                      | Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`              |
@@ -34,7 +35,7 @@ The public map needs no settings. OpenStreetMap sign-in needs an OAuth app and t
 | `bun run db:migrate:dev` / `:prod` | Apply migrations to the test / production D1 database                     |
 | `bun run data:catalog`             | Rebuild the ski-area catalogue ([data](data.md))                          |
 | `bun run data:fetch [resort]`      | Fetch OSM data and elevation grids for a resort                           |
-| `bun run data [resort]`            | Build a resort's map, terrain and queue files                             |
+| `bun run data [resort]`            | Build a resort's map and terrain files                                    |
 
 Less frequent jobs run their script directly:
 
@@ -62,6 +63,5 @@ are mapped, and the server's search-engine titles and descriptions stay English.
 ## Useful URLs
 
 - `/soelden?sim=40` replays a demo day at 40× speed for location, tracking and progress.
-- `/soelden/now?queues=2026-11-17T11:30` counts queues on an archived Panomax frame.
-- `/dev/queues` shows what the people counter sees in each camera crop. It is served by `vite dev`; a
-  built preview needs `ENABLE_DEV_ROUTES=1` in `.dev.vars`.
+- `/soelden/now?queues=2026-11-17T11:30` replays the people counter on the Panomax frames archived at
+  that local resort time. Replay results stay separate from live counts and route estimates.

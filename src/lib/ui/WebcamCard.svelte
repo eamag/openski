@@ -6,6 +6,7 @@
 		webcams,
 		type Webcam
 	} from '#lib/state/webcams.svelte.ts';
+	import { canCount } from '#lib/webcams/catalog.ts';
 	import { resolve } from '$app/paths';
 	import { t } from '#lib/i18n/index.ts';
 	import { app } from '#lib/state/app.svelte.ts';
@@ -22,13 +23,13 @@
 	let isPanoramicAspect = $state(false);
 	let userConfirmedHeavyDownload = $state(false);
 
-	const hasImageUrl = $derived(!!cam.imageUrl);
+	const hasImageUrl = $derived(canCount(cam));
 	const shouldLoadPicture = $derived(hasImageUrl && (!isHeavy(cam) || userConfirmedHeavyDownload));
 
 	$effect(() => {
 		if (!shouldLoadPicture) return;
 		let isCurrent = true;
-		void pictureCandidates(cam).then((candidateList) => {
+		void pictureCandidates(cam).then(({ urls: candidateList }) => {
 			if (!isCurrent) return;
 			pictureCandidateUrls = candidateList;
 			isPictureFailed = candidateList.length === 0;
@@ -39,7 +40,7 @@
 	});
 
 	const currentPictureUrl = $derived(pictureCandidateUrls?.[candidateAttemptIndex]);
-	const displayName = $derived(cam.name || t.webcams.webcam);
+	const displayName = $derived(cam.name);
 
 	function handleImageLoad(event: Event) {
 		const imgElement = event.currentTarget as HTMLImageElement;
@@ -141,11 +142,11 @@
 	<Icon name="external" size={18} />
 	{t.webcams.openPage}
 </a>
-{#if app.resort && cam.provider && cam.imageUrl}
+{#if app.resort && hasImageUrl}
 	<a
-		href={resolve(
-			`/contribute/webcam?resort=${app.resort.data.id}&url=${encodeURIComponent(cam.url)}`
-		)}
+		href={resolve(`/(app)/[resort]/now?tab=lifts&camera=${encodeURIComponent(cam.osm)}`, {
+			resort: app.resort.data.id
+		})}
 		class="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line font-medium"
 	>
 		<Icon name="users" size={18} />

@@ -2,13 +2,13 @@
 export const titles = {
 	home: 'OpenSki · Ski maps powered by OpenStreetMap',
 	resorts: 'Ski areas',
-	resortMap: (name: string, hasQueueCams: boolean) =>
-		hasQueueCams
-			? `${name} piste map, snow conditions and lift queues`
+	resortMap: (name: string, hasWebcams: boolean) =>
+		hasWebcams
+			? `${name} piste map, snow conditions and people counted on webcams`
 			: `${name} piste map and snow conditions`,
-	resortNow: (name: string, hasQueueCams: boolean) =>
-		hasQueueCams
-			? `${name} snow conditions and lift queues today`
+	resortNow: (name: string, hasWebcams: boolean) =>
+		hasWebcams
+			? `${name} snow conditions and people counted on webcams today`
 			: `${name} snow conditions today`,
 	resortRoute: (name: string) => `${name} route planner for skis and snowboards`,
 	resortAbout: (name: string) => `${name} ski area: pistes, lifts and piste maps`,

@@ -1,11 +1,11 @@
 import type { Messages } from '../en/index.ts';
-import { formatMinutes, plural } from '../intl.ts';
+import { plural } from '../intl.ts';
 
 export const now: Messages['now'] = {
-	liftQueues: 'Warteschlangen an Liften',
+	peopleOnWebcams: 'Personen auf Webcams',
 	tabs: {
 		pistes: 'Pisten',
-		lifts: 'Lifte'
+		lifts: 'Webcams'
 	},
 	compass: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'],
 	windSpeed: (speed: string) => `${speed} Wind`,
@@ -13,14 +13,12 @@ export const now: Messages['now'] = {
 	snowing: 'Schneefall',
 	weatherSummary: (highTemp: string, highEle: string, lowTemp: string) =>
 		`${highTemp} auf ${highEle}, ${lowTemp} im Tal`,
-	underOneMinute: 'unter 1 Min.',
-	aboutMinutes: (min: number) => `ca. ${formatMinutes(min)}`,
 	peopleCount: (count: number) => plural(count, { one: '# Person', other: '# Personen' }),
 	makingSnapshot: 'Momentaufnahme wird erstellt…',
 	askAi: 'KI fragen, was man heute fahren soll',
-	aiPrompt: (resortName: string, url: string, preference: string) =>
+	aiPrompt: (resortName: string, url: string, preference: string, hasCounts: boolean) =>
 		`Ich fahre heute in ${resortName} Ski. Diese Seite zeigt das Skigebiet aktuell: welche Lifte und Pisten ` +
-		`geöffnet sind, stündliche Schnee-, Licht- und Windverhältnisse auf jeder Piste sowie auf Webcams gezählte Liftschlangen: ${url}\n\n` +
+		`geöffnet sind, stündliche Schnee-, Licht- und Windverhältnisse auf jeder Piste${hasCounts ? ' sowie auf Webcams gezählte Personen' : ''}: ${url}\n\n` +
 		`Lies das und schlage mir vor, was ich für den Rest des Tages fahren soll${preference}. ` +
 		`Verlinke jede Piste und jeden Lift, den du nennst, mit dem Link von dieser Seite.`,
 	aiFilterPreference: (label: string) => ` (am liebsten Pisten der Kategorie ${label})`,
@@ -57,13 +55,12 @@ export const now: Messages['now'] = {
 	weatherDataBy: 'Wetterdaten von',
 	noWebcams: 'Für dieses Skigebiet sind noch keine Webcams eingerichtet',
 	addWebcam: 'Webcam hinzufügen',
+	webcam: 'Webcam',
+	notCountedYet: 'Noch nicht gezählt',
 	gettingCounter: (percent: string) => `Personenzähler wird geladen… ${percent}`,
 	lookingForPictures: 'Aktuelle Webcambilder werden gesucht…',
 	countingPeople: (done: number, total: number) =>
-		`Personen werden gezählt… ${done} von ${total} Ansichten`,
-	liftsShutTitle: 'Die Lifte sind geschlossen.',
-	liftsShutDesc: (from: string, until: string) =>
-		`Warteschlangen werden von ${from} bis ${until} Uhr Ortszeit gezählt.`,
+		`Personen werden gezählt… ${done} von ${total} Kameras`,
 	picturesFromTitle: (times: string) => `Webcambilder von ${times} Uhr.`,
 	picturesFromDesc: 'Tippe auf ein Zählergebnis, um das zugehörige Bild zu sehen.',
 	countPeopleTitle: (count: number) =>
@@ -72,28 +69,19 @@ export const now: Messages['now'] = {
 			other: 'Personen auf # Webcams zählen.'
 		}),
 	countPeopleDesc:
-		'Läuft direkt auf deinem Telefon. Jede Überprüfung lädt die neuesten Webcambilder herunter; beim ersten Mal zusätzlich den 15 MB großen Personenzähler.',
+		'Läuft direkt auf deinem Telefon. Jede Überprüfung lädt die neuesten Webcambilder herunter und zählt alle Personen im ganzen Bild; beim ersten Mal zusätzlich den 15 MB großen Personenzähler.',
+	archived: (date: string, time: string) => `Archivbilder vom ${date} um ${time} Uhr`,
+	noArchive: 'Hier sind keine Archivbilder verfügbar.',
+	noCountable:
+		'Diese Webcams lassen sich auf der Karte öffnen. Ihre Bilder können nicht ausgewertet werden.',
+	nearLift: (people: string, wait: string) =>
+		`${people} in der Nähe · geschätzte Wartezeit ${wait}`,
+	countLimitNote: (limit: number, total: number) =>
+		`Pro Prüfung werden bis zu ${limit} von ${total} Kameras ausgewertet. Tippe auf eine noch nicht ausgewertete Kamera, um sie einzubeziehen.`,
 	check: 'Prüfen',
 	checkAgain: 'Erneut prüfen',
 	inView: (people: string, time: string) => `${people} im Bild · ${time} Uhr`,
-	waitingSummary: (people: string, waitTime: string, time: string) =>
-		`${people} warten · ${waitTime} · ${time} Uhr`,
 	noPictureFromCamera: (cameraName: string) => `Kein Bild von der Kamera ${cameraName}`,
-	closedToday: 'Heute geschlossen',
-	cameraAt: (cameraName: string) => `Kamera bei ${cameraName}`,
-	noWebcamLooksAtQueue: 'In diesem Skigebiet zeigt keine Webcam auf eine Liftschlange.',
-	aroundMountain: 'Rund um den Berg',
-	aroundMountainHint: 'Personen im Bild, wo eine Webcam keine Liftschlange zeigt.',
-	turningCamera: ', Schwenkkamera',
-	noPictureFromGenericCamera: 'Kein Bild von der Kamera',
-	unwatchedSummary: (count: number) =>
-		count === 0
-			? 'Jeder Lift wird von einer Webcam erfasst.'
-			: plural(count, {
-					one: '# anderer Lift ist von keiner Webcam aus zu sehen.',
-					other: '# andere Lifte sind von keiner Webcam aus zu sehen.'
-				}),
-	queueDisclaimer:
-		'Gezählt wird, was eine Kamera vom Wartebereich sehen kann. Eine lange Schlange bedeutet daher „mindestens so lang“, und Nebel oder Schneefall „nicht erkennbar“. Aktuelle Zählergebnisse fließen in Routenzeiten ein.',
-	addWebcamOrArea: 'Webcam oder Wartebereich hinzufügen'
+	peopleDisclaimer:
+		'Die Gesamtzahl gilt für das ganze Bild. Für die Wartezeit zählen nur Personen am Einstieg. Schnee, Nebel und Entfernung können Personen verdecken.'
 };

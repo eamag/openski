@@ -1,26 +1,19 @@
 import { error, json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
-import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, notExists, or, sql } from 'drizzle-orm';
 import type { CameraSource } from '#lib/queues/types.ts';
 import { readJsonBody } from '#lib/server/body.ts';
 import { findResort } from '#lib/server/catalog.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { enforce } from '#lib/server/rate-limit.ts';
 import { queueRegion, webcam } from '#lib/server/db/schema.ts';
+import { MAX_CAMERA_NAME_LENGTH, type Webcam } from '#lib/webcams/catalog.ts';
 import type { ResolvedWebcam } from '#lib/webcams/types.ts';
 import type { RequestHandler } from './$types';
 
 type WebcamRow = typeof webcam.$inferSelect;
-type RegionRow = typeof queueRegion.$inferSelect;
-type Box = [number, number, number, number];
 
 export const _WRITE_LIMIT = { requests: 20, windowMs: 60_000 };
-const MAX_REGIONS_PER_CAMERA = 20;
-const MAX_REGION_LABEL_LENGTH = 80;
-const MAX_LIFT_NAME_LENGTH = 120;
-const MAX_CAMERA_NAME_LENGTH = 120;
-const MIN_UPSCALE_FACTOR = 1;
-const MAX_UPSCALE_FACTOR = 4;
 const RESORT_VICINITY_MARGIN_DEG = 0.2;
 const MAX_RESOLVE_ATTEMPTS = 3;
 const MIN_ELEVATION_METERS = -500;
@@ -29,14 +22,6 @@ const MIN_DIRECTION_DEGREES = 0;
 const MAX_DIRECTION_DEGREES = 360;
 const MIN_FOV_DEGREES = 1;
 const MAX_FOV_DEGREES = 360;
-
-export interface RegionInput {
-	liftOsm: string | null;
-	liftName: string | null;
-	label: string;
-	box: Box;
-	upscale: number;
-}
 
 export function _database() {
 	const d1 = (env as Partial<Env>).DB;
@@ -55,108 +40,7 @@ function optionalInt(value: unknown, name: string, min: number, max: number): nu
 	return n;
 }
 
-export function _pictureSize(source: CameraSource): { width: number; height: number } {
-	return source.kind === 'panomax'
-		? source.composite
-		: { width: source.width, height: source.height };
-}
-
-export function _parseRegions(
-	input: unknown,
-	picture: { width: number; height: number }
-): RegionInput[] {
-	if (!Array.isArray(input)) error(422, 'regions must be a list');
-	if (input.length > MAX_REGIONS_PER_CAMERA)
-		error(422, `at most ${MAX_REGIONS_PER_CAMERA} regions per camera`);
-	return input.map((raw, i): RegionInput => {
-		const at = `regions[${i}]`;
-		if (!isObject(raw)) error(422, `${at} must be an object`);
-
-		const label = typeof raw.label === 'string' ? raw.label.trim() : '';
-		if (!label || label.length > MAX_REGION_LABEL_LENGTH)
-			error(422, `${at}.label must be 1 to ${MAX_REGION_LABEL_LENGTH} characters`);
-
-		const liftOsm = raw.liftOsm ?? null;
-		const liftName = raw.liftName ?? null;
-		if (liftOsm !== null && (typeof liftOsm !== 'string' || !/^(way|relation)\/\d+$/.test(liftOsm)))
-			error(422, `${at}.liftOsm must look like way/123`);
-		if (
-			liftName !== null &&
-			(typeof liftName !== 'string' || !liftName.trim() || liftName.length > MAX_LIFT_NAME_LENGTH)
-		)
-			error(422, `${at}.liftName must be 1 to ${MAX_LIFT_NAME_LENGTH} characters`);
-		if (liftOsm !== null && liftName === null) error(422, `${at}.liftName is needed with liftOsm`);
-
-		const { box } = raw;
-		if (!Array.isArray(box) || box.length !== 4 || !box.every((n) => Number.isInteger(n)))
-			error(422, `${at}.box must be [x0, y0, x1, y1] in whole pixels`);
-		const [x0, y0, x1, y1] = box as Box;
-		if (!(x0 >= 0 && y0 >= 0 && x1 > x0 && y1 > y0 && x1 <= picture.width && y1 <= picture.height))
-			error(422, `${at}.box must lie inside the ${picture.width}x${picture.height} picture`);
-
-		const { upscale } = raw;
-		if (
-			typeof upscale !== 'number' ||
-			!Number.isInteger(upscale) ||
-			upscale < MIN_UPSCALE_FACTOR ||
-			upscale > MAX_UPSCALE_FACTOR
-		)
-			error(
-				422,
-				`${at}.upscale must be a whole number from ${MIN_UPSCALE_FACTOR} to ${MAX_UPSCALE_FACTOR}`
-			);
-
-		return {
-			liftOsm: liftOsm as string | null,
-			liftName: liftName === null ? null : (liftName as string).trim(),
-			label,
-			box: [x0, y0, x1, y1],
-			upscale
-		};
-	});
-}
-
-export function _regionRows(
-	webcamId: string,
-	userId: string,
-	regions: RegionInput[],
-	status: 'suggested' | 'confirmed' = 'confirmed'
-) {
-	const now = Date.now();
-	return regions.map((r, i) => ({
-		id: crypto.randomUUID(),
-		webcamId,
-		liftOsm: r.liftOsm,
-		liftName: r.liftName,
-		label: r.label,
-		box: r.box,
-		upscale: r.upscale,
-		status,
-		createdBy: userId,
-		createdAt: new Date(now + i)
-	}));
-}
-
-export function _sameRegion(
-	a: RegionInput,
-	b: {
-		liftOsm: string | null;
-		liftName: string | null;
-		label: string;
-		box: number[];
-		upscale: number;
-	}
-): boolean {
-	return (
-		a.liftOsm === b.liftOsm &&
-		a.liftName === b.liftName &&
-		a.label === b.label &&
-		a.upscale === b.upscale &&
-		a.box.every((n, i) => n === b.box[i])
-	);
-}
-
-export function _webcamJson(row: WebcamRow, regions: RegionRow[], userId?: string) {
+export function _webcamJson(row: WebcamRow, userId?: string) {
 	return {
 		id: row.id,
 		resort: row.resort,
@@ -173,16 +57,7 @@ export function _webcamJson(row: WebcamRow, regions: RegionRow[], userId?: strin
 		osmNode: row.osmNode,
 		mine: userId !== undefined && row.createdBy === userId,
 		createdAt: row.createdAt,
-		updatedAt: row.updatedAt,
-		regions: regions.map((r) => ({
-			id: r.id,
-			liftOsm: r.liftOsm,
-			liftName: r.liftName,
-			label: r.label,
-			box: r.box,
-			upscale: r.upscale,
-			status: r.status
-		}))
+		updatedAt: row.updatedAt
 	};
 }
 
@@ -191,24 +66,71 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	if (!/^[a-z0-9-]+$/.test(resort)) error(400, 'resort must be a resort slug');
 	const db = _database();
 
+	if (url.searchParams.has('map')) {
+		// A camera with no confirmed lift views is still useful on the map and for whole-frame counts.
+		const rows = await db
+			.select({
+				camera: webcam,
+				view: {
+					box: queueRegion.box,
+					upscale: queueRegion.upscale,
+					liftOsm: queueRegion.liftOsm,
+					liftName: queueRegion.liftName
+				}
+			})
+			.from(webcam)
+			.leftJoin(
+				queueRegion,
+				and(eq(webcam.id, queueRegion.webcamId), eq(queueRegion.status, 'confirmed'))
+			)
+			.where(eq(webcam.resort, resort))
+			.orderBy(asc(webcam.createdAt), asc(webcam.id), asc(queueRegion.id));
+		const cameras = new Map<string, Webcam>();
+		for (const { camera, view } of rows) {
+			const { id, name, pageUrl, provider, cameraId, lat, lon, direction, fov, resolved, source } =
+				camera;
+			let cam = cameras.get(id);
+			if (!cam) {
+				cam = {
+					osm: `contrib/${id}`,
+					name,
+					url: pageUrl,
+					provider,
+					cameraId,
+					lat,
+					lon,
+					direction,
+					fov,
+					imageUrl: resolved.imageUrl
+				};
+				cameras.set(id, cam);
+			}
+			if (view?.liftOsm || view?.liftName) {
+				const { upscale, ...lift } = view;
+				(cam.confirmed ??= []).push(
+					source.kind === 'panomax'
+						? {
+								...lift,
+								...source.composite,
+								panorama: {
+									resolution: source.resolution,
+									tile: [source.tile.width, source.tile.height],
+									upscale
+								}
+							}
+						: { ...lift, width: source.width, height: source.height }
+				);
+			}
+		}
+		return json([...cameras.values()], { headers: { 'cache-control': 'no-store' } });
+	}
 	const rows = await db
 		.select()
 		.from(webcam)
 		.where(eq(webcam.resort, resort))
 		.orderBy(asc(webcam.createdAt), asc(webcam.id));
-	const regions = await db
-		.select({ region: queueRegion })
-		.from(queueRegion)
-		.innerJoin(webcam, eq(queueRegion.webcamId, webcam.id))
-		.where(and(eq(webcam.resort, resort), ne(queueRegion.status, 'rejected')))
-		.orderBy(asc(queueRegion.createdAt), asc(queueRegion.id));
-
-	const byWebcam = Map.groupBy(
-		regions.map((r) => r.region),
-		(r) => r.webcamId
-	);
 	return json(
-		{ webcams: rows.map((w) => _webcamJson(w, byWebcam.get(w.id) ?? [], locals.user?.id)) },
+		{ webcams: rows.map((w) => _webcamJson(w, locals.user?.id)) },
 		{ headers: { 'cache-control': 'private, no-store' } }
 	);
 };
@@ -268,7 +190,7 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		error(422, 'lon must be a longitude');
 
 	const entry = findResort(resort);
-	if (!entry) error(422, `Unknown resort "${resort}"`);
+	if (!entry?.built) error(422, `Unknown resort "${resort}"`);
 	const [west, south, east, north] = entry.bbox;
 	if (
 		lat < south - RESORT_VICINITY_MARGIN_DEG ||
@@ -287,7 +209,11 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		const detail = ((await resolveRes.json().catch(() => null)) as { message?: string } | null)
 			?.message;
 		error(
-			resolveRes.status === 400 || resolveRes.status === 422 ? 422 : 502,
+			resolveRes.status === 429
+				? 429
+				: resolveRes.status === 400 || resolveRes.status === 422
+					? 422
+					: 502,
 			detail ?? 'The webcam page could not be read.'
 		);
 	}
@@ -297,9 +223,7 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 	const elevation = body.elevation === undefined ? resolved.elevation : body.elevation;
 	const direction = body.direction === undefined ? resolved.viewingDirection : body.direction;
 	const fov = body.fov === undefined ? resolved.fieldOfView : body.fov;
-	const regions = _parseRegions(body.regions ?? [], _pictureSize(source));
-	const requestedName =
-		typeof body.name === 'string' ? body.name.trim().slice(0, MAX_CAMERA_NAME_LENGTH) : '';
+	const requestedName = typeof body.name === 'string' ? body.name.trim() : '';
 
 	const pageUrlToSave =
 		resolved.provider === 'other' ? page.href : resolved.canonicalPageUrl || page.href;
@@ -308,17 +232,11 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		resolved.provider === 'other'
 			? undefined
 			: and(eq(webcam.provider, resolved.provider), eq(webcam.cameraId, resolved.cameraId));
-	const [existing] = await db
+	const duplicate = db
 		.select({ id: webcam.id })
 		.from(webcam)
 		.where(or(inArray(webcam.pageUrl, [...new Set([page.href, pageUrlToSave])]), sameCamera))
 		.limit(1);
-	if (existing)
-		return json(
-			{ message: 'This webcam page is already saved.', id: existing.id },
-			{ status: 409 }
-		);
-
 	const id = crypto.randomUUID();
 	const now = new Date();
 	const row: WebcamRow = {
@@ -327,7 +245,11 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		pageUrl: pageUrlToSave,
 		provider: resolved.provider,
 		cameraId: resolved.cameraId,
-		name: requestedName || resolved.name.trim() || `${resolved.provider} ${resolved.cameraId}`,
+		name: (
+			requestedName ||
+			resolved.name.trim() ||
+			`${resolved.provider} ${resolved.cameraId}`
+		).slice(0, MAX_CAMERA_NAME_LENGTH),
 		lat,
 		lon,
 		elevation: optionalInt(elevation, 'elevation', MIN_ELEVATION_METERS, MAX_ELEVATION_METERS),
@@ -340,24 +262,22 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		createdAt: now,
 		updatedAt: now
 	};
-	const regionRows = _regionRows(id, user.id, regions);
-
-	try {
-		const insertWebcam = db.insert(webcam).values(row);
-		if (regionRows.length)
-			await db.batch([insertWebcam, db.insert(queueRegion).values(regionRows)]);
-		else await insertWebcam;
-	} catch (err) {
-		const text = `${err instanceof Error ? err.message : err} ${(err as { cause?: Error })?.cause?.message ?? ''}`;
-		if (/UNIQUE/i.test(text))
-			return json({ message: 'This webcam page is already saved.' }, { status: 409 });
-		throw err;
+	// Check the URL and provider identity inside the same SQLite statement as
+	// the insert. Two different URLs may resolve to the very same camera.
+	const values = Object.entries(getTableColumns(webcam)).map(([key, column]) =>
+		sql.param(row[key as keyof WebcamRow], column)
+	);
+	const [created] = await db
+		.insert(webcam)
+		.select(sql`select ${sql.join(values, sql`, `)} where ${notExists(duplicate)}`)
+		.returning({ id: webcam.id });
+	if (!created) {
+		const [existing] = await duplicate;
+		return json(
+			{ message: 'This webcam page is already saved.', id: existing?.id },
+			{ status: 409 }
+		);
 	}
 
-	const saved = await db
-		.select()
-		.from(queueRegion)
-		.where(eq(queueRegion.webcamId, id))
-		.orderBy(asc(queueRegion.createdAt));
-	return json(_webcamJson(row, saved, user.id), { status: 201 });
+	return json(_webcamJson(row, user.id), { status: 201 });
 };

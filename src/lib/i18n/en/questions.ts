@@ -29,7 +29,7 @@ export const questions = {
 	ok: 'OK',
 	skip: 'Not sure · next question',
 	allAnswered: 'No questions left here: every lift and piste has these details. Thank you!',
-	addWebcam: 'Add a webcam and its queue areas',
+	addWebcam: 'Add a webcam',
 	savingToServer: (server: string, isTest: boolean) =>
 		`Saving to ${server}${isTest ? ' (the test server)' : ''}.`,
 	review: {

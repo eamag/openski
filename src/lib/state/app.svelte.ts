@@ -10,6 +10,7 @@ import { progress } from './progress.svelte.ts';
 import { queues } from './queues.svelte.ts';
 import { route } from './route.svelte.ts';
 import { status } from './status.svelte.ts';
+import { webcams } from './webcams.svelte.ts';
 
 export type Selection =
 	| { kind: 'piste'; index: number }
@@ -38,7 +39,7 @@ class AppState {
 	slopes = $state(false);
 	cursor = $state.raw<LngLat | null>(null);
 
-	private loadingId: string | null = null;
+	private pending: { id: string } | null = null;
 
 	restoreOptions(): void {
 		const saved = readStoredJson<Partial<Record<MapOption, unknown>>>(OPTIONS, {});
@@ -68,6 +69,7 @@ class AppState {
 		this.picking = null;
 		this.country = undefined;
 		route.clear();
+		route.ignoreClosures = false;
 		conditions.reset();
 		queues.reset();
 		status.reset();
@@ -75,8 +77,11 @@ class AppState {
 	}
 
 	async load(id: string): Promise<void> {
-		if (this.resort?.id === id || this.loadingId === id) return;
-		this.loadingId = id;
+		if (this.resort?.id === id || this.pending?.id === id) return;
+		const request = (this.pending = { id });
+		this.resort = null;
+		this.loadError = null;
+		void webcams.load(null);
 
 		this.resetPerResortState();
 
@@ -84,7 +89,9 @@ class AppState {
 			const res = await fetch(asset(`data/${id}.json` as never));
 			if (res.status === 404) throw new Error(t.map.errorNotFound);
 			if (!res.ok) throw new Error(t.map.errorStatus(res.status));
-			this.resort = new Resort((await res.json()) as ResortData);
+			const data = (await res.json()) as ResortData;
+			if (request !== this.pending) return;
+			this.resort = new Resort(data);
 			this.country = catalogResortSync(id)?.country;
 			void catalogResort(id).then((entry) => {
 				if (this.resort?.id === id && entry?.country) {
@@ -94,10 +101,10 @@ class AppState {
 			this.loadError = null;
 			writeStored(LAST_RESORT, id);
 		} catch (err) {
-			this.resort = null;
+			if (request !== this.pending) return;
 			this.loadError = err instanceof TypeError ? t.map.errorNetwork : (err as Error).message;
 		} finally {
-			this.loadingId = null;
+			if (request === this.pending) this.pending = null;
 		}
 	}
 }

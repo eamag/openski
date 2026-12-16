@@ -1,8 +1,11 @@
+export type StatusGap = { area: string; reason: 'unavailable' | 'unreadable' };
+
 export interface ResortStatus {
 	at: string;
 	lifts: { name: string; kind: LiftKind; open: boolean }[];
 	pistes: { ref: string; open: boolean }[];
 	source?: { name: string; url: string };
+	gaps?: StatusGap[];
 }
 
 export type LiftKind = 'gondola' | 'chair' | 'drag' | 'other';

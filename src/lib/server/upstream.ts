@@ -135,8 +135,8 @@ export async function safeFetch(
 }
 
 export function createSafeFetch(options: SafeFetchOptions = {}): typeof fetch {
-	return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+	return ((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 		return safeFetch(url, init ?? {}, options);
-	};
+	}) as typeof fetch;
 }

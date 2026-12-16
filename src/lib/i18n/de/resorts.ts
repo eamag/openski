@@ -2,7 +2,7 @@ import type { Messages } from '../en/index.ts';
 import { formatUnit, plural } from '../intl.ts';
 
 export const resorts: Messages['resorts'] = {
-	tagline: 'Schneeverhältnisse & Liftschlangen',
+	tagline: 'Schneeverhältnisse & Personen auf Webcams',
 	backToMap: 'Zurück zur Karte',
 	searchPlaceholder: '4.000 Skigebiete nach Namen suchen…',
 	searchAria: 'Skigebiete suchen',

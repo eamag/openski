@@ -6,7 +6,7 @@ export const home: Messages['home'] = {
 	useLocation: 'Trouver un domaine à proximité',
 	chooseFromList: 'Choisir un domaine skiable',
 	previewSoelden: 'Découvrir Sölden',
-	previewSoeldenHint: 'Ouvertures en direct, files aux webcams et itinéraires',
+	previewSoeldenHint: 'Ouvertures en direct, personnes sur les webcams et itinéraires',
 	findingNearby: 'Recherche du domaine skiable à proximité…',
 	opening: 'Ouverture de la carte…',
 	locationFailed:

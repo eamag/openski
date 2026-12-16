@@ -44,6 +44,8 @@ export const webcam = sqliteTable(
 	(t) => [index('webcam_resort_idx').on(t.resort)]
 );
 
+// Previously confirmed lift regions still supply watch points. Keep author and
+// moderation data private when projecting them into the public webcam list.
 export const queueRegion = sqliteTable(
 	'queue_region',
 	{

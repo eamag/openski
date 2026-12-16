@@ -3,7 +3,7 @@ export const home = {
 	useLocation: 'Find ski area near me',
 	chooseFromList: 'Choose a ski area',
 	previewSoelden: 'Explore Sölden',
-	previewSoeldenHint: 'Live lift status, webcam queues & routes',
+	previewSoeldenHint: 'Live lift status, people on webcams & routes',
 	findingNearby: 'Finding the ski area near you…',
 	opening: 'Opening the map…',
 	locationFailed:

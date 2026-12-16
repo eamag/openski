@@ -149,18 +149,22 @@ class ConditionsState {
 				const res = await fetch(asset(`data/${resort.id}-terrain.json` as never));
 				if (!res.ok) throw new Error(t.conditions.error.pisteConditionsNotAvailable);
 				const terrain = (await res.json()) as TerrainData;
+				if (app.resort !== resort) return;
 				if (terrain.version !== resort.data.version)
 					throw new Error(t.conditions.error.pisteConditionsRebuilding);
 				this.terrain = terrain;
 			}
-			this.weather = await fetchWeather(resort.id);
+			const weather = await fetchWeather(resort.id);
+			if (app.resort !== resort) return;
+			this.weather = weather;
 			this.loadedFor = resort.id;
 			this.error = null;
 		} catch (err) {
+			if (app.resort !== resort) return;
 			this.error =
 				err instanceof TypeError ? t.conditions.error.forecastDidNotLoad : (err as Error).message;
 		} finally {
-			this.loading = false;
+			if (app.resort === resort) this.loading = false;
 		}
 	}
 }
