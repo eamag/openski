@@ -10,7 +10,7 @@ const runesOutsideDependencies = ({ filename }: { filename: string }) =>
 
 export default defineConfig({
 	server: { watch: { ignored: UNWATCHED_DIRS } },
-	build: { sourcemap: true },
+	build: { sourcemap: true, chunkSizeWarningLimit: 1100 },
 	plugins: [
 		tailwindcss(),
 		sveltekit({
