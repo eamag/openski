@@ -10,6 +10,7 @@
 		t,
 		type Locale
 	} from '#lib/i18n/index.ts';
+	import { units, type UnitsChoice } from '#lib/i18n/units.svelte.ts';
 	import { loadCatalog } from '#lib/state/catalog.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { install } from '#lib/state/install.svelte.ts';
@@ -49,6 +50,33 @@
 	const AUTO_LANGUAGE = 'auto';
 	const deviceLocale = matchLocale(navigator.languages ?? [navigator.language]);
 	const languageChoice: Locale | typeof AUTO_LANGUAGE = chosenLocale() ?? AUTO_LANGUAGE;
+
+	const unitOptions = $derived<
+		{ value: UnitsChoice; title: string; hint: string; icon: IconName }[]
+	>([
+		{
+			value: 'auto',
+			title: t.settings.unitsAuto(unitSystemName(units.phone)),
+			hint: t.settings.unitsAutoHint,
+			icon: 'monitor'
+		},
+		{
+			value: 'metric',
+			title: t.settings.unitsMetric,
+			hint: t.settings.unitsMetricHint,
+			icon: 'ruler'
+		},
+		{
+			value: 'imperial',
+			title: t.settings.unitsImperial,
+			hint: t.settings.unitsImperialHint,
+			icon: 'ruler'
+		}
+	]);
+
+	function unitSystemName(system: 'metric' | 'imperial'): string {
+		return system === 'imperial' ? t.settings.unitsImperial : t.settings.unitsMetric;
+	}
 
 	function onLanguageChange(event: Event & { currentTarget: HTMLSelectElement }) {
 		const value = event.currentTarget.value;
@@ -110,6 +138,38 @@
 				</select>
 			</label>
 			<p class="mt-1.5 px-1 text-xs text-ink-soft">{t.settings.languageHint}</p>
+		</section>
+
+		<section class="mt-5">
+			<h2 class="text-[13px] font-semibold tracking-wide text-ink-soft uppercase">
+				{t.settings.units}
+			</h2>
+			<div class="mt-2 space-y-1">
+				{#each unitOptions as option (option.value)}
+					<button
+						class="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left {units.choice ===
+						option.value
+							? 'bg-surface-2'
+							: ''}"
+						onclick={() => units.set(option.value)}
+						aria-pressed={units.choice === option.value}
+					>
+						<span class="text-ink-soft"><Icon name={option.icon} size={19} /></span>
+						<span class="min-w-0 flex-1">
+							<span class="block text-[15px] font-medium">{option.title}</span>
+							<span class="block text-xs text-ink-soft">{option.hint}</span>
+						</span>
+						<span
+							class="grid size-5 shrink-0 place-items-center rounded-full border-2 {units.choice ===
+							option.value
+								? 'border-accent bg-accent text-accent-ink'
+								: 'border-line'}"
+						>
+							{#if units.choice === option.value}<Icon name="check" size={13} stroke={2.8} />{/if}
+						</span>
+					</button>
+				{/each}
+			</div>
 		</section>
 
 		<section class="mt-5">
@@ -246,6 +306,15 @@
 		{/if}
 
 		<section class="mt-5">
+			<a
+				href="https://github.com/eamag/openski/issues/new"
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="flex items-center gap-3 rounded-2xl px-3 py-3 text-[15px] font-medium hover:bg-surface-2"
+			>
+				<Icon name="external" size={19} />
+				{t.settings.feedback}
+			</a>
 			<a
 				href="https://github.com/eamag/openski"
 				class="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-surface-2"

@@ -20,6 +20,13 @@ export const about: Messages['about'] = {
 	pisteMapAlt: (year: number, title?: string) => `Pistenplan ${year}${title ? `: ${title}` : ''}`,
 	originalFile: 'Originaldatei',
 	mapFromYear: (year: number) => `Plan von ${year}`,
+	share: {
+		share: 'Teilen',
+		compare: 'Vergleichen',
+		copyLink: 'Kopieren',
+		copied: 'Kopiert',
+		hint: 'Den Link überall teilen: er öffnet Karte, Pisten und die heutigen Verhältnisse. Höhen, Pisten und Lifte aus OpenStreetMap.'
+	},
 	attribution: {
 		mapsFrom: 'Pistenpläne von',
 		archiveDescription:

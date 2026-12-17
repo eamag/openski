@@ -26,6 +26,7 @@ export const contribute = {
 		placeholder: 'https://...panomax.com/..., roundshot.com, skaping.com',
 		reading: 'Reading the page…',
 		read: 'Read the page',
+		currentLink: 'Current link:',
 		errorTitle: 'Could not read that page',
 		pageDidNotAnswer: (status: number) => `The page did not answer (error ${formatNumber(status)}).`
 	},

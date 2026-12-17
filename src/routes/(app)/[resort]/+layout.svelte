@@ -23,6 +23,7 @@
 	import Settings from '#lib/ui/Settings.svelte';
 	import type { LayoutProps } from './$types';
 
+	const LIFT_PAGE_ROUTE = 'lift/[index]';
 	const LIVE_STATUS_POLL_INTERVAL_MS = 5 * 60_000;
 	const DEFAULT_SIMULATION_SPEED_MULTIPLIER = 20;
 
@@ -152,9 +153,12 @@
 		(app.resort?.id === resortId ? app.resort.data.name : catalogEntry?.name) ?? resortId
 	);
 
-	const pageTitle = $derived(
-		catalogEntry ? resortTitle(catalogEntry, resortPageFromRouteId(page.route.id)) : null
-	);
+	const pageTitle = $derived.by(() => {
+		if (!catalogEntry) return null;
+		const section = resortPageFromRouteId(page.route.id);
+		// A lift names itself in its page's title: only that page knows which lift it opened.
+		return section === LIFT_PAGE_ROUTE ? null : resortTitle(catalogEntry, section);
+	});
 </script>
 
 <svelte:head>

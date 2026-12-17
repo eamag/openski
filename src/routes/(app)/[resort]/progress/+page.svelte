@@ -3,7 +3,15 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { liftIcon, liftTypeLabel } from '#lib/format.ts';
-	import { formatDistance, formatNumber, formatPercent, t, unitSymbol } from '#lib/i18n/index.ts';
+	import {
+		formatDistance,
+		formatNumber,
+		formatPercent,
+		t,
+		formatUnitNumber,
+		formatUnit,
+		unitSymbol
+	} from '#lib/i18n/index.ts';
 	import { getProgressBadges } from '#lib/resort/difficulty.ts';
 	import { DIFFICULTY_RANK } from '#lib/resort/types.ts';
 	import { app } from '#lib/state/app.svelte.ts';
@@ -137,7 +145,10 @@
 			<div class="min-w-0">
 				<h1 class="text-lg leading-tight font-semibold">{resort.data.name}</h1>
 				<p class="tabular text-sm text-ink-soft">
-					{t.progress.kmRidden(formatNumber(summary.km, 1), formatNumber(summary.totalKm, 0))}
+					{t.progress.kmRidden(
+						formatUnitNumber(summary.km, 'kilometer', 1),
+						formatUnit(summary.totalKm, 'kilometer')
+					)}
 				</p>
 				<p class="tabular text-sm text-ink-soft">
 					<b class="font-semibold text-ink">{formatNumber(summary.pistesDone)}</b>/{formatNumber(
@@ -287,7 +298,7 @@
 								<span class="tabular block text-xs text-ink-soft">
 									{liftTypeLabel(lift)}
 									{t.common.separator}
-									{formatNumber(lift.bottom)}–{formatNumber(lift.top)}
+									{formatUnitNumber(lift.bottom, 'meter')}–{formatUnitNumber(lift.top, 'meter')}
 									{unitSymbol('meter')}
 								</span>
 							</span>

@@ -8,6 +8,7 @@
 
 - **Improve OpenStreetMap from the slopes.** Spot a missing piste colour, grooming detail or lift feature? Answer a quick map question or open a lift or piste to edit its details. Review the changes and save them under your OpenStreetMap account so other maps and apps can use them too.
 - **Piste conditions by the hour.** Estimates for snow surface, sun, flat light and wind.
+- **Compare ski areas.** Filter the catalogue by country and piste difficulty, sort by size, vertical or lift count, and put two areas side by side down to their mix of greens, blues, reds and blacks. Heights, distances and speeds follow the phone's metric or imperial setting.
 - **People on webcams.** Your phone counts people in recent webcam pictures. At fifteen ski areas the route planner also estimates waits from people near lift entrances. Check a count against its source picture, or contribute a camera.
 - **Routes for skis and snowboards.** Set your maximum piste difficulty, skip drag lifts and prefer routes with fewer flat stretches.
 - **Follow your day.** See your position, record tracks and keep track of which pistes and lifts you’ve ridden. Fade ridden runs and, where live status is available, closed runs and lifts.

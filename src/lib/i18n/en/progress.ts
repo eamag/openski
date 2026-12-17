@@ -1,6 +1,6 @@
 export const progress = {
 	shareRidden: (share: string) => `${share} of the resort ridden`,
-	kmRidden: (km: string, totalKm: string) => `${km} of ${totalKm} km ridden`,
+	kmRidden: (km: string, totalKm: string) => `${km} of ${totalKm} ridden`,
 	pistes: 'pistes',
 	lifts: 'lifts',
 	badges: {

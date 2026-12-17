@@ -29,6 +29,7 @@ export const contribute: Messages['contribute'] = {
 		placeholder: 'https://...panomax.com/..., roundshot.com, skaping.com',
 		reading: 'Seite wird geladen…',
 		read: 'Seite laden',
+		currentLink: 'Aktueller Link:',
 		errorTitle: 'Seite konnte nicht geladen werden',
 		pageDidNotAnswer: (status: number) =>
 			`Die Seite hat nicht geantwortet (Fehler ${formatNumber(status)}).`

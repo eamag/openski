@@ -29,6 +29,7 @@ export const contribute: Messages['contribute'] = {
 		placeholder: 'https://...panomax.com/..., roundshot.com, skaping.com',
 		reading: 'Lecture de la page…',
 		read: 'Lire la page',
+		currentLink: 'Lien actuel :',
 		errorTitle: 'Impossible de lire cette page',
 		pageDidNotAnswer: (status: number) =>
 			`La page n’a pas répondu (erreur ${formatNumber(status)}).`

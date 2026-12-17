@@ -2,7 +2,7 @@ import type { Messages } from '../en/index.ts';
 
 export const progress: Messages['progress'] = {
 	shareRidden: (share: string) => `${share} des Skigebiets gefahren`,
-	kmRidden: (km: string, totalKm: string) => `${km} von ${totalKm} km gefahren`,
+	kmRidden: (km: string, totalKm: string) => `${km} von ${totalKm} gefahren`,
 	pistes: 'Pisten',
 	lifts: 'Lifte',
 	badges: {

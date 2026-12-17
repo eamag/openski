@@ -70,3 +70,23 @@ export function mergeCameras(imported: Webcam[], saved: Webcam[]): Webcam[] {
 	}
 	return result;
 }
+
+/**
+ * In-app correction task: the contribute page resolves the replacement link and
+ * saves it as a contributed webcam, so the fix never leaves openski. The broken
+ * camera's link, position, name and view ride along as presets for that flow.
+ */
+export function webcamCorrectionPath(cam: Webcam, resortId: string): string {
+	const query = new URLSearchParams({ resort: resortId });
+	if (isWeb(cam.url)) query.set('fix', cam.url);
+	if (Number.isFinite(cam.lat) && cam.lat >= -90 && cam.lat <= 90)
+		query.set('lat', String(cam.lat));
+	if (Number.isFinite(cam.lon) && cam.lon >= -180 && cam.lon <= 180)
+		query.set('lon', String(cam.lon));
+	if (cam.name.trim()) query.set('name', cam.name.trim().slice(0, MAX_CAMERA_NAME_LENGTH));
+	if (cam.direction != null && cam.direction >= 0 && cam.direction < 360)
+		query.set('direction', String(Math.round(cam.direction)));
+	if (cam.fov != null && cam.fov > 0 && cam.fov < 360)
+		query.set('fov', String(Math.round(cam.fov)));
+	return `/contribute/webcam?${query}`;
+}

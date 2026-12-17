@@ -6,7 +6,7 @@
 		webcams,
 		type Webcam
 	} from '#lib/state/webcams.svelte.ts';
-	import { canCount } from '#lib/webcams/catalog.ts';
+	import { canCount, webcamCorrectionPath } from '#lib/webcams/catalog.ts';
 	import { resolve } from '$app/paths';
 	import { t } from '#lib/i18n/index.ts';
 	import { app } from '#lib/state/app.svelte.ts';
@@ -84,53 +84,57 @@
 	</button>
 </div>
 
-{#if hasImageUrl}
-	{#if shouldLoadPicture && !isPictureFailed}
-		<div
-			class="no-scrollbar relative mt-3 overflow-x-auto rounded-2xl bg-surface-2"
-			class:min-h-36={!isPictureLoaded}
+{#if !hasImageUrl || isPictureFailed}
+	<p class="mt-3 text-sm text-ink-soft">{t.webcams.unavailable}</p>
+	{#if app.resort}
+		<a
+			href={resolve(webcamCorrectionPath(cam, app.resort.data.id))}
+			class="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-center font-medium"
 		>
-			{#if currentPictureUrl}
-				{#snippet picture()}
-					<img
-						src={currentPictureUrl}
-						alt={t.webcams.pictureAlt(displayName)}
-						loading="lazy"
-						decoding="async"
-						referrerpolicy="no-referrer"
-						class="block max-w-none {isPanoramicAspect ? 'h-44 w-auto' : 'h-auto w-full'}"
-						onload={handleImageLoad}
-						onerror={handleImageError}
-					/>
-				{/snippet}
-				{#if isPanoramicAspect}
-					{@render picture()}
-				{:else}
-					<a href={cam.url} target="_blank" rel="external noopener noreferrer">
-						{@render picture()}
-					</a>
-				{/if}
-			{/if}
-			{#if !isPictureLoaded}
-				<span class="absolute inset-0 grid place-items-center text-xs text-ink-soft">
-					{t.webcams.loading}
-				</span>
-			{/if}
-		</div>
-	{:else if isPictureFailed}
-		<p class="mt-3 rounded-2xl bg-surface-2 px-3 py-3 text-xs text-ink-soft">
-			{t.webcams.unavailable}
-		</p>
-	{:else}
-		<button
-			class="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 font-medium"
-			onclick={() => (userConfirmedHeavyDownload = true)}
-		>
-			<Icon name="eye" size={18} />
-			{t.webcams.showPicture}
-			<span class="text-xs font-normal text-ink-soft">{t.webcams.heavyHint}</span>
-		</button>
+			{t.webcams.correctLink}
+		</a>
 	{/if}
+{:else if shouldLoadPicture}
+	<div
+		class="no-scrollbar relative mt-3 overflow-x-auto rounded-2xl bg-surface-2"
+		class:min-h-36={!isPictureLoaded}
+	>
+		{#if currentPictureUrl}
+			{#snippet picture()}
+				<img
+					src={currentPictureUrl}
+					alt={t.webcams.pictureAlt(displayName)}
+					loading="lazy"
+					decoding="async"
+					referrerpolicy="no-referrer"
+					class="block max-w-none {isPanoramicAspect ? 'h-44 w-auto' : 'h-auto w-full'}"
+					onload={handleImageLoad}
+					onerror={handleImageError}
+				/>
+			{/snippet}
+			{#if isPanoramicAspect}
+				{@render picture()}
+			{:else}
+				<a href={cam.url} target="_blank" rel="external noopener noreferrer">
+					{@render picture()}
+				</a>
+			{/if}
+		{/if}
+		{#if !isPictureLoaded}
+			<span class="absolute inset-0 grid place-items-center text-xs text-ink-soft">
+				{t.webcams.loading}
+			</span>
+		{/if}
+	</div>
+{:else}
+	<button
+		class="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 font-medium"
+		onclick={() => (userConfirmedHeavyDownload = true)}
+	>
+		<Icon name="eye" size={18} />
+		{t.webcams.showPicture}
+		<span class="text-xs font-normal text-ink-soft">{t.webcams.heavyHint}</span>
+	</button>
 {/if}
 
 <a

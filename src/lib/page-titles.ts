@@ -4,6 +4,7 @@ export const SITE_NAME = 'openski.org';
 
 export const homeTitle = () => t.titles.home;
 export const resortsTitle = () => `${t.titles.resorts} · ${SITE_NAME}`;
+export const compareTitle = () => `${t.titles.compare} · ${SITE_NAME}`;
 
 /** Display name without a trailing Wikidata id such as ", Q38555". Shared by client titles and server metadata. */
 export function resortDisplayName(name: string): string {

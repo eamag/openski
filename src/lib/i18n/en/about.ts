@@ -19,6 +19,13 @@ export const about = {
 	pisteMapAlt: (year: number, title?: string) => `Piste map ${year}${title ? `: ${title}` : ''}`,
 	originalFile: 'Original file',
 	mapFromYear: (year: number) => `Map from ${year}`,
+	share: {
+		share: 'Share',
+		compare: 'Compare',
+		copyLink: 'Copy',
+		copied: 'Copied',
+		hint: 'Send the link anywhere: it opens the map, its pistes and today’s conditions. Heights, pistes and lifts from OpenStreetMap.'
+	},
 	attribution: {
 		mapsFrom: 'Maps from',
 		archiveDescription:

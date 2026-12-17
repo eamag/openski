@@ -4,6 +4,7 @@ import type { Messages } from '../en/index.ts';
 export const titles: Messages['titles'] = {
 	home: 'OpenSki · Skikarten auf Basis von OpenStreetMap',
 	resorts: 'Skigebiete',
+	compare: 'Skigebiete vergleichen',
 	resortMap: (name: string, hasWebcams: boolean) =>
 		hasWebcams
 			? `${name} Pistenplan, Schneeverhältnisse und auf Webcams gezählte Personen`

@@ -2,6 +2,7 @@
 export const titles = {
 	home: 'OpenSki · Ski maps powered by OpenStreetMap',
 	resorts: 'Ski areas',
+	compare: 'Compare ski areas',
 	resortMap: (name: string, hasWebcams: boolean) =>
 		hasWebcams
 			? `${name} piste map, snow conditions and people counted on webcams`

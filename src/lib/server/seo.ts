@@ -1,4 +1,5 @@
 import {
+	compareTitle,
 	homeTitle,
 	resortsTitle,
 	resortHeading,
@@ -12,7 +13,7 @@ import { countryName, escapeHtml, resortDisplayName, resortSummaryHtml } from '.
 
 export const SITE_URL = 'https://openski.org';
 
-const APP_PAGES = new Set(['', 'resorts', 'now', 'progress', 'route', 'track']);
+const APP_PAGES = new Set(['', 'resorts', 'compare', 'now', 'progress', 'route', 'track']);
 const NON_PAGE_SEGMENTS = new Set([
 	'api',
 	's',
@@ -34,6 +35,7 @@ const RESORT_PAGES = new Set([
 	'questions'
 ]);
 const PRIVATE_RESORT_PAGES = new Set(['track', 'progress', 'edit', 'questions']);
+const LIFT_INDEX = /^\d+$/;
 
 export interface PageMeta {
 	title: string;
@@ -47,6 +49,9 @@ export interface PageMeta {
 
 const HOME_DESCRIPTION =
 	'Explore free offline piste maps for about 3,900 ski areas and help improve OpenStreetMap. Plan ski and snowboard routes, check snow conditions, and see people counted on webcams and estimated lift waits where available.';
+
+const COMPARE_DESCRIPTION =
+	'Compare two ski areas side by side: piste kilometres by difficulty, vertical, highest point and lift count, from OpenStreetMap.';
 
 const HOME_META: PageMeta = {
 	title: homeTitle(),
@@ -110,6 +115,19 @@ export function lookupPage(pathname: string): PageLookup {
 	if (NON_PAGE_SEGMENTS.has(first)) return { kind: 'other' };
 	if (APP_PAGES.has(first) && !page) {
 		if (first === '') return { kind: 'page', meta: HOME_META };
+		if (first === 'compare')
+			return {
+				kind: 'page',
+				meta: {
+					...HOME_META,
+					title: compareTitle(),
+					description: COMPARE_DESCRIPTION,
+					canonicalPath: '/compare',
+					// The comparison itself is drawn in the browser from the two areas picked.
+					indexable: false,
+					structuredData: undefined
+				}
+			};
 		if (first === 'resorts')
 			return {
 				kind: 'page',
@@ -123,7 +141,16 @@ export function lookupPage(pathname: string): PageLookup {
 		return { kind: 'page', meta: { ...HOME_META, canonicalPath: '/', indexable: false } };
 	}
 	const resort = findResort(first);
-	if (!resort || rest.length || !RESORT_PAGES.has(page)) return { kind: 'not-found' };
+	if (!resort) return { kind: 'not-found' };
+	if (rest.length) {
+		// A lift page carries the lift's number in the path and names it in the browser.
+		if (page === 'lift' && rest.length === 1) {
+			if (!LIFT_INDEX.test(rest[0] ?? '')) return { kind: 'other' };
+			return { kind: 'page', meta: { ...resortMeta(resort, ''), indexable: false } };
+		}
+		return { kind: 'not-found' };
+	}
+	if (!RESORT_PAGES.has(page)) return { kind: 'not-found' };
 	return { kind: 'page', meta: resortMeta(resort, page) };
 }
 

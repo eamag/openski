@@ -21,6 +21,13 @@ export const about: Messages['about'] = {
 		`Plan des pistes ${year}${title ? `\u00A0: ${title}` : ''}`,
 	originalFile: 'Fichier d’origine',
 	mapFromYear: (year: number) => `Plan de ${year}`,
+	share: {
+		share: 'Partager',
+		compare: 'Comparer',
+		copyLink: 'Copier',
+		copied: 'Copié',
+		hint: 'Partagez le lien\u00A0: il ouvre le plan, ses pistes et les conditions du jour. Altitudes, pistes et remontées d’OpenStreetMap.'
+	},
 	attribution: {
 		mapsFrom: 'Plans issus de',
 		archiveDescription:

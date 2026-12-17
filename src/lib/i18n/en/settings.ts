@@ -4,6 +4,13 @@ export const settings = {
 	language: 'Language',
 	languageAuto: (deviceLanguage: string) => `Same as this phone (${deviceLanguage})`,
 	languageHint: 'Resort, piste and lift names stay as they are mapped.',
+	units: 'Units',
+	unitsAuto: (system: string) => `Same as this phone (${system})`,
+	unitsAutoHint: 'Follow the phone, wherever you ski',
+	unitsMetric: 'Metric',
+	unitsMetricHint: 'Metres, kilometres, °C',
+	unitsImperial: 'Imperial',
+	unitsImperialHint: 'Feet, miles, °F',
 	appearance: 'Appearance',
 	theme: {
 		auto: 'Auto',
@@ -28,6 +35,7 @@ export const settings = {
 	clearDaysHint: 'Tracks, ticked pistes and lifts',
 	aboutResort: (name: string) => `About ${name}`,
 	aboutResortHint: 'Pistes, lifts and piste maps',
+	feedback: 'Send feedback on GitHub',
 	sourceCode: 'Source code on GitHub',
 	sourceCodeHint: 'Open source under AGPL-3.0'
 };

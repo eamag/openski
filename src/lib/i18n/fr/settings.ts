@@ -7,6 +7,13 @@ export const settings: Messages['settings'] = {
 	languageAuto: (deviceLanguage: string) => `Identique à cet appareil (${deviceLanguage})`,
 	languageHint:
 		'Les noms des domaines, pistes et remontées restent tels qu’ils sont cartographiés.',
+	units: 'Unités',
+	unitsAuto: (system: string) => `Comme sur cet appareil (${system})`,
+	unitsAutoHint: 'Suivre l’appareil, où que tu skies',
+	unitsMetric: 'Métrique',
+	unitsMetricHint: 'Mètres, kilomètres, °C',
+	unitsImperial: 'Impérial',
+	unitsImperialHint: 'Pieds, miles, °F',
 	appearance: 'Apparence',
 	theme: {
 		auto: 'Automatique',
@@ -31,6 +38,7 @@ export const settings: Messages['settings'] = {
 	clearDaysHint: 'Traces, pistes et remontées cochées',
 	aboutResort: (name: string) => `À propos de ${name}`,
 	aboutResortHint: 'Pistes, remontées et plans des pistes',
+	feedback: 'Donner votre avis sur GitHub',
 	sourceCode: 'Code source sur GitHub',
 	sourceCodeHint: 'Open source sous licence AGPL-3.0'
 };

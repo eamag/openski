@@ -294,6 +294,21 @@
 		{t.place.editOsm}
 	</button>
 {/if}
+{#if lift}
+	<button
+		class="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-medium text-ink-soft"
+		onclick={() =>
+			goto(
+				resolve('/(app)/[resort]/lift/[index]', {
+					resort: page.params.resort ?? resort.id,
+					index: String(selection.index)
+				})
+			)}
+	>
+		<Icon name="chevron" size={16} />
+		{t.lifts.detail.open}
+	</button>
+{/if}
 {#if piste && pisteState && pisteState.share > 0 && pisteState.share < PISTE_DONE}
 	<p class="mt-2 text-xs text-ink-soft">
 		{t.place.trackedProgress(formatPercent(pisteState.share))}

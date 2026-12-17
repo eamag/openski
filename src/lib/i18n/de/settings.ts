@@ -6,6 +6,13 @@ export const settings: Messages['settings'] = {
 	language: 'Sprache',
 	languageAuto: (deviceLanguage: string) => `Wie auf diesem Telefon (${deviceLanguage})`,
 	languageHint: 'Namen von Skigebieten, Pisten und Liften bleiben wie erfasst.',
+	units: 'Einheiten',
+	unitsAuto: (system: string) => `Wie auf diesem Telefon (${system})`,
+	unitsAutoHint: 'Dem Telefon folgen, egal wo du ski fährst',
+	unitsMetric: 'Metrisch',
+	unitsMetricHint: 'Meter, Kilometer, °C',
+	unitsImperial: 'Imperial',
+	unitsImperialHint: 'Fuß, Meilen, °F',
 	appearance: 'Erscheinungsbild',
 	theme: {
 		auto: 'Automatisch',
@@ -30,6 +37,7 @@ export const settings: Messages['settings'] = {
 	clearDaysHint: 'Aufzeichnungen, abgehakte Pisten und Lifte',
 	aboutResort: (name: string) => `Über ${name}`,
 	aboutResortHint: 'Pisten, Lifte und Pistenpläne',
+	feedback: 'Feedback auf GitHub geben',
 	sourceCode: 'Quellcode auf GitHub',
 	sourceCodeHint: 'Open Source unter AGPL-3.0'
 };

@@ -14,11 +14,16 @@
 		t
 	} from '#lib/i18n/index.ts';
 	import { aspectRose, COLOURS, resortStats } from '#lib/resort/stats.ts';
-	import { getDifficultyLabel, getDifficultySectionTitle } from '#lib/resort/difficulty.ts';
+	import {
+		getDifficultyLabel,
+		getDifficultySectionTitle,
+		getPisteColors
+	} from '#lib/resort/difficulty.ts';
 	import { skimapOriginal, skimapPage, type SkimapMap } from '#lib/skimap.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { catalogResort } from '#lib/state/catalog.ts';
 	import { conditions } from '#lib/state/conditions.svelte.ts';
+	import { theme as appearance } from '#lib/state/theme.svelte.ts';
 	import AspectRose from '#lib/ui/AspectRose.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PisteBadge from '#lib/ui/PisteBadge.svelte';
@@ -76,6 +81,62 @@
 	const MAX_THUMBNAIL_MAPS = 12;
 	const current = $derived(maps?.[shown]);
 	const thumbnails = $derived(maps?.slice(0, MAX_THUMBNAIL_MAPS) ?? []);
+
+	let sharing = $state(false);
+	let copied = $state(false);
+	const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+
+	const summary = $derived(
+		stats
+			? t.about.summary(
+					t.about.pisteDistance(formatUnit(stats.pisteKm, 'kilometer')),
+					t.about.liftCount(stats.lifts),
+					t.about.elevationRange(
+						formatMeters(stats.low),
+						formatMeters(stats.high),
+						formatMeters(stats.high - stats.low)
+					)
+				)
+			: ''
+	);
+	const shareLink = $derived(
+		resort
+			? new URL(
+					resolve('/(app)/[resort]', { resort: resort.id }),
+					typeof location === 'undefined' ? 'https://openski.org' : location.origin
+				).href
+			: ''
+	);
+	const shareText = $derived(resort ? `${resort.data.name}\n${summary}\n${shareLink}` : '');
+	const colourSlices = $derived(
+		stats
+			? COLOURS.filter((colour) => stats.byColour[colour] > 0).map((colour) => ({
+					key: colour,
+					km: stats.byColour[colour] / 1000,
+					color: getPisteColors(entry?.country ?? app.country, appearance.dark)[colour]
+				}))
+			: []
+	);
+	const pisteKmShown = $derived(colourSlices.reduce((sum, slice) => sum + slice.km, 0) || 1);
+
+	async function share() {
+		try {
+			await navigator.share({ title: resort?.data.name ?? '', text: shareText });
+		} catch {
+			return;
+		}
+		sharing = false;
+	}
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(shareText);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
+	}
 </script>
 
 {#if resort && stats}
@@ -83,7 +144,7 @@
 		<h1 class="text-lg leading-tight font-semibold">{resort.data.name}</h1>
 		<p class="tabular text-sm text-ink-soft">
 			{t.about.summary(
-				t.about.pisteDistance(formatUnit(Math.round(stats.pisteKm), 'kilometer')),
+				t.about.pisteDistance(formatUnit(stats.pisteKm, 'kilometer')),
 				t.about.liftCount(stats.lifts),
 				t.about.elevationRange(
 					formatMeters(stats.low),
@@ -92,6 +153,64 @@
 				)
 			)}
 		</p>
+		<div class="mt-2 flex flex-wrap gap-2">
+			<button
+				type="button"
+				class="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 text-xs font-medium text-ink"
+				onclick={() => (sharing = !sharing)}
+				aria-expanded={sharing}
+			>
+				<Icon name="upload" size={14} />
+				{t.about.share.share}
+			</button>
+			<a
+				href="{resolve('/(app)/compare')}?a={resort.id}"
+				class="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 text-xs font-medium text-ink"
+			>
+				<Icon name="swap" size={14} />
+				{t.about.share.compare}
+			</a>
+		</div>
+
+		{#if sharing}
+			<div class="mt-2 rounded-2xl border border-line bg-surface-2 p-3.5">
+				<p class="text-sm font-semibold text-ink">{resort.data.name}</p>
+				<p class="tabular text-xs text-ink-soft">{summary}</p>
+				<span class="mt-2 flex h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+					{#each colourSlices as slice (slice.key)}
+						<span style:width="{(slice.km / pisteKmShown) * 100}%" style:background={slice.color}
+						></span>
+					{/each}
+				</span>
+				<p class="mt-2 truncate text-xs text-accent">{shareLink}</p>
+				<div class="mt-3 flex gap-2">
+					<button
+						type="button"
+						class="h-10 flex-1 rounded-xl bg-accent text-sm font-semibold text-accent-ink"
+						onclick={() => (canShare ? void share() : void copyLink())}
+					>
+						{copied
+							? t.about.share.copied
+							: canShare
+								? t.about.share.share
+								: t.about.share.copyLink}
+					</button>
+					{#if canShare}
+						<button
+							type="button"
+							class="h-10 rounded-xl bg-surface px-3 text-sm font-medium text-ink"
+							onclick={() => void copyLink()}
+						>
+							{copied ? t.about.share.copied : t.about.share.copyLink}
+						</button>
+					{/if}
+				</div>
+				<p class="mt-2 text-[11px] leading-relaxed text-ink-soft">
+					{t.about.share.hint}
+				</p>
+			</div>
+		{/if}
+
 		{#if entry?.web}
 			<a
 				href={entry.web}

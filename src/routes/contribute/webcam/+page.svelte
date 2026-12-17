@@ -48,9 +48,25 @@
 	let resolveError = $state<string | null>(null);
 	let resolved = $state<ResolvedWebcam | null>(null);
 
-	let cameraName = $state('');
-	let cameraLat = $state(0);
-	let cameraLon = $state(0);
+	// Correction task from a broken webcam card: the old camera's link, position,
+	// name and view, used as fallbacks when the replacement page reports none.
+	function presetNumber(key: string, min: number, max: number): number | null {
+		const raw = page.url.searchParams.get(key);
+		if (raw === null || raw.trim() === '') return null;
+		const value = Number(raw);
+		return Number.isFinite(value) && value >= min && value <= max ? value : null;
+	}
+	const presetLat = presetNumber('lat', -90, 90);
+	const presetLon = presetNumber('lon', -180, 180);
+	const presetFixRaw = page.url.searchParams.get('fix') ?? '';
+	const presetFixUrl = /^https:\/\//i.test(presetFixRaw) ? presetFixRaw : '';
+	const presetName = (page.url.searchParams.get('name') ?? '').slice(0, MAX_CAMERA_NAME_LENGTH);
+	const presetDirection = presetNumber('direction', 0, 359);
+	const presetFov = presetNumber('fov', 1, 359);
+
+	let cameraName = $state(presetName);
+	let cameraLat = $state(presetLat ?? 0);
+	let cameraLon = $state(presetLon ?? 0);
 	let cameraElevation = $state<number | null>(null);
 	let viewingDirection = $state(0);
 	let is360 = $state(false);
@@ -130,16 +146,19 @@
 
 			resolved = data as ResolvedWebcam;
 
-			cameraName = resolved.name || '';
+			cameraName = resolved.name || presetName;
 			if (resolved.position) {
 				cameraLat = resolved.position.lat;
 				cameraLon = resolved.position.lon;
+			} else if (presetLat !== null && presetLon !== null) {
+				cameraLat = presetLat;
+				cameraLon = presetLon;
 			} else {
 				cameraLat = resort.center[1];
 				cameraLon = resort.center[0];
 			}
 			cameraElevation = resolved.elevation;
-			viewingDirection = resolved.viewingDirection ?? 0;
+			viewingDirection = resolved.viewingDirection ?? presetDirection ?? 0;
 			is360 =
 				resolved.panorama && (resolved.fieldOfView === 360 || resolved.viewingDirection == null);
 
@@ -182,7 +201,7 @@
 						? 360
 						: resolved.fieldOfView && resolved.fieldOfView < 360
 							? resolved.fieldOfView
-							: null
+							: presetFov
 				})
 			});
 			const data = (await res.json().catch(() => ({}))) as { message?: string; id?: string };
@@ -240,6 +259,11 @@
 		const query = new SvelteURLSearchParams();
 		query.set('resort', selectedResortId);
 		if (inputUrl.trim()) query.set('url', inputUrl.trim());
+		// Keep the correction-task presets across the sign-in round-trip.
+		for (const key of ['fix', 'lat', 'lon', 'name', 'direction', 'fov']) {
+			const value = page.url.searchParams.get(key);
+			if (value) query.set(key, value);
+		}
 		return resolve(
 			`/login?next=${encodeURIComponent(`${resolve('/contribute/webcam')}?${query}`)}`
 		);
@@ -254,6 +278,8 @@
 		void loadResort(id);
 		const query = new SvelteURLSearchParams(page.url.search);
 		query.set('resort', id);
+		// Presets describe a camera in the previous resort; drop them on a manual switch.
+		for (const key of ['fix', 'lat', 'lon', 'name', 'direction', 'fov']) query.delete(key);
 		void goto(resolve(`/contribute/webcam?${query}${page.url.hash}`), {
 			replace: true,
 			reset: false
@@ -456,6 +482,20 @@
 					{/if}
 				</button>
 			</form>
+
+			{#if presetFixUrl}
+				<p class="text-xs break-words text-ink-soft">
+					{t.contribute.url.currentLink}
+					<a
+						href={presetFixUrl}
+						target="_blank"
+						rel="external noopener noreferrer"
+						class="underline"
+					>
+						{presetFixUrl}
+					</a>
+				</p>
+			{/if}
 
 			{#if resortError}
 				<p role="alert" class="text-xs text-bad">

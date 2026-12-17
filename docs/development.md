@@ -57,11 +57,18 @@ are mapped, and the server's search-engine titles and descriptions stay English.
   through the `format*` helpers there (`Intl` underneath, in the reader's own locale such as `de-CH`).
 - The language is chosen in Settings or taken from the browser, loaded before the first render, and a
   change reloads the page. So `t` is never read at module level, only where text is shown.
+- Settings also picks the unit system: metric, imperial, or `auto`, which is imperial on a phone set to
+  the US and metric anywhere else (`src/lib/i18n/units.svelte.ts`). `formatUnit` and `unitSymbol` in
+  `intl.ts` convert metres, kilometres, km/h and °C to feet, miles, mph and °F, and `formatDistance`
+  switches from feet to miles where metric switches from metres to kilometres. Every measurement goes
+  through those helpers, so a message never spells out a unit.
 - A new language: add its code to `LOCALES` and `LOCALE_NAMES` in `src/lib/i18n/intl.ts`, copy `de/` to
   the new code and translate, then add it to `TRANSLATIONS` in `src/lib/i18n/index.ts`.
 
 ## Useful URLs
 
 - `/soelden?sim=40` replays a demo day at 40× speed for location, tracking and progress.
+- `/compare?a=soelden&b=st-anton-am-arlberg` opens the comparison page with two areas already picked.
+- `/soelden/lift/3` is the detail sheet for one lift, by its index in the resort data.
 - `/soelden/now?queues=2026-11-17T11:30` replays the people counter on the Panomax frames archived at
   that local resort time. Replay results stay separate from live counts and route estimates.

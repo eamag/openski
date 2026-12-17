@@ -1,10 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { formatNumber, t, unitSymbol } from '#lib/i18n/index.ts';
+	import { formatNumber, formatUnit, t, formatUnitNumber, unitSymbol } from '#lib/i18n/index.ts';
 	import { resortsTitle } from '#lib/page-titles.ts';
 	import type { CatalogResort } from '#lib/resort/catalog.ts';
-	import { getCatalogPisteColours } from '#lib/resort/difficulty.ts';
+	import {
+		breakdownTotal,
+		CATALOG_SORTS,
+		countryTotals,
+		filterCatalog,
+		hasFilter,
+		pisteBreakdown,
+		sortCatalog,
+		FILTER_COLOURS,
+		type CatalogSort,
+		type FilterColour
+	} from '#lib/resort/catalog-view.ts';
+	import { getPisteColors } from '#lib/resort/difficulty.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { loadCatalog } from '#lib/state/catalog.ts';
 	import { theme as appearance } from '#lib/state/theme.svelte.ts';
@@ -13,16 +25,6 @@
 	const MAX_SEARCH_RESULTS = 50;
 	const INITIAL_RESORT_COUNT = 60;
 	const RESORT_PAGE_SIZE = 100;
-
-	function breakdown(resort: CatalogResort) {
-		const colors = getCatalogPisteColours(resort.country, appearance.dark);
-		return colors
-			.map((colour) => ({
-				...colour,
-				km: resort.pisteKm?.[colour.key] ?? 0
-			}))
-			.filter((colour) => colour.km > 0);
-	}
 
 	interface SearchableResort extends CatalogResort {
 		searchKey: string;
@@ -33,7 +35,11 @@
 	let failed = $state(false);
 	let resorts = $state.raw<SearchableResort[]>([]);
 	let lastId = $state<string | null>(null);
-	let visibleCount = $state(INITIAL_RESORT_COUNT);
+	let shownMore = $state(0);
+	let sort = $state<CatalogSort>('size');
+	let country = $state('');
+	let colours = $state<FilterColour[]>([]);
+	let filtersOpen = $state(false);
 
 	function normalize(s: string): string {
 		return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').toLowerCase().trim();
@@ -48,8 +54,41 @@
 	});
 
 	const builtResorts = $derived(resorts.filter((r) => r.built));
-	const visibleResorts = $derived(builtResorts.slice(0, visibleCount));
+	const countries = $derived(countryTotals(builtResorts));
+	const filter = $derived({ country: country || undefined, colours });
+	const filtering = $derived(hasFilter(filter));
+	const listedResorts = $derived(sortCatalog(filterCatalog(builtResorts, filter), sort));
+	const visibleCount = $derived(INITIAL_RESORT_COUNT + shownMore);
+	const visibleResorts = $derived(listedResorts.slice(0, visibleCount));
 	const lastResort = $derived(resorts.find((r) => r.id === lastId && r.built) ?? null);
+	const filterCount = $derived((country ? 1 : 0) + colours.length);
+	const chipColors = $derived(getPisteColors(undefined, appearance.dark));
+
+	/** A new filter or sort starts the list again from the top. */
+	function resetList() {
+		shownMore = 0;
+	}
+
+	function onSortChange(event: Event & { currentTarget: HTMLSelectElement }) {
+		sort = event.currentTarget.value as CatalogSort;
+		resetList();
+	}
+
+	function onCountryChange(event: Event & { currentTarget: HTMLSelectElement }) {
+		country = event.currentTarget.value;
+		resetList();
+	}
+
+	function toggleColour(colour: FilterColour) {
+		colours = colours.includes(colour) ? colours.filter((c) => c !== colour) : [...colours, colour];
+		resetList();
+	}
+
+	function clearFilters() {
+		country = '';
+		colours = [];
+		resetList();
+	}
 
 	const searchResults = $derived.by(() => {
 		const q = normalize(query);
@@ -72,8 +111,8 @@
 		{#if r.region}{r.region}{t.common.separator}{/if}
 		{t.resorts.liftCount(r.lifts)}{t.common.separator}{t.resorts.pistesKm(r.km)}
 	</p>
-	{@const parts = breakdown(r)}
-	{@const total = parts.reduce((sum, p) => sum + p.km, 0)}
+	{@const parts = pisteBreakdown(r, appearance.dark)}
+	{@const total = breakdownTotal(parts)}
 	{#if parts.length}
 		<div class="mt-1.5 flex items-center gap-2.5">
 			<span
@@ -88,13 +127,14 @@
 				class="tabular flex items-center gap-x-2 text-[11px] whitespace-nowrap text-ink-soft"
 				role="img"
 				aria-label={t.resorts.pisteKmByColourAria(
-					parts.map((p) => `${p.label} ${formatNumber(Math.round(p.km))}`).join(', ')
+					parts.map((p) => `${p.label} ${formatUnit(p.km, 'kilometer')}`).join(', ')
 				)}
 			>
 				{#each parts as p (p.key)}
 					<span class="inline-flex items-center gap-1">
-						<span class="size-1.5 rounded-full" style:background={p.color}></span>{formatNumber(
-							Math.round(p.km)
+						<span class="size-1.5 rounded-full" style:background={p.color}></span>{formatUnitNumber(
+							p.km,
+							'kilometer'
 						)}
 					</span>
 				{/each}
@@ -174,6 +214,83 @@
 				</button>
 			{/if}
 		</div>
+
+		<div class="flex items-center gap-2">
+			<button
+				type="button"
+				class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium {filtering
+					? 'border-accent bg-accent/10 text-accent'
+					: 'border-line bg-surface-2 text-ink'}"
+				onclick={() => (filtersOpen = !filtersOpen)}
+				aria-expanded={filtersOpen}
+			>
+				<Icon name="settings" size={14} />
+				{t.resorts.filters}
+				{#if filterCount}<span class="tabular">{filterCount}</span>{/if}
+			</button>
+			<label
+				class="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 text-xs text-ink-soft"
+			>
+				<span class="shrink-0">{t.resorts.sort}</span>
+				<select
+					class="min-w-0 flex-1 bg-transparent text-xs font-medium text-ink"
+					value={sort}
+					onchange={onSortChange}
+					aria-label={t.resorts.sort}
+				>
+					{#each CATALOG_SORTS as option (option)}
+						<option value={option}>{t.resorts.sortOption[option]}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+
+		{#if filtersOpen}
+			<div class="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface-2 p-3">
+				<label class="flex items-center gap-2 text-xs text-ink-soft">
+					<span class="shrink-0">{t.resorts.country}</span>
+					<select
+						class="min-w-0 flex-1 bg-transparent text-xs font-medium text-ink"
+						value={country}
+						onchange={onCountryChange}
+					>
+						<option value="">{t.resorts.countryAll}</option>
+						{#each countries as c (c.country)}
+							<option value={c.country}>{c.country}</option>
+						{/each}
+					</select>
+				</label>
+				<div>
+					<p class="text-xs text-ink-soft">{t.resorts.terrain}</p>
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each FILTER_COLOURS as colour (colour)}
+							<button
+								type="button"
+								class="flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium {colours.includes(
+									colour
+								)
+									? 'border-accent bg-accent/10 text-accent'
+									: 'border-line bg-surface text-ink'}"
+								onclick={() => toggleColour(colour)}
+								aria-pressed={colours.includes(colour)}
+							>
+								<span class="size-2 rounded-full" style:background={chipColors[colour]}></span>
+								{t.difficulty.grade[colour]}
+							</button>
+						{/each}
+					</div>
+				</div>
+				{#if filtering}
+					<button
+						type="button"
+						class="self-start text-xs font-medium text-accent"
+						onclick={clearFilters}
+					>
+						{t.resorts.clearFilters}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</header>
 
 	<main
@@ -264,23 +381,45 @@
 					</section>
 				{/if}
 
+				<a
+					href={resolve('/(app)/compare')}
+					class="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 transition active:scale-[0.99]"
+				>
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-full bg-accent/12 text-accent"
+					>
+						<Icon name="swap" size={18} />
+					</span>
+					<span class="min-w-0 flex-1">
+						<span class="block text-sm font-semibold text-ink">{t.resorts.compareCta}</span>
+						<span class="block text-xs text-ink-soft">{t.resorts.compareHint}</span>
+					</span>
+					<Icon name="chevron" size={16} />
+				</a>
+
 				<section>
 					<h2 class="mb-2 px-1 text-xs font-semibold tracking-wide text-ink-soft uppercase">
-						{t.resorts.allResortsHeading(formatNumber(builtResorts.length))}
+						{filtering
+							? t.resorts.filteredHeading(formatNumber(listedResorts.length))
+							: t.resorts.allResortsHeading(formatNumber(builtResorts.length))}
 					</h2>
-					<ul class="flex flex-col gap-2">
-						{#each visibleResorts as r (r.id)}
-							<li>{@render resortLink(r)}</li>
-						{/each}
-					</ul>
-					{#if visibleCount < builtResorts.length}
-						<button
-							type="button"
-							class="mt-3 flex h-11 w-full items-center justify-center rounded-2xl border border-line bg-surface-2 text-sm font-medium text-ink"
-							onclick={() => (visibleCount += RESORT_PAGE_SIZE)}
-						>
-							{t.resorts.showMoreResorts(formatNumber(builtResorts.length - visibleCount))}
-						</button>
+					{#if listedResorts.length === 0}
+						<p class="py-10 text-center text-sm text-ink-soft">{t.resorts.noFilterMatches}</p>
+					{:else}
+						<ul class="flex flex-col gap-2">
+							{#each visibleResorts as r (r.id)}
+								<li>{@render resortLink(r)}</li>
+							{/each}
+						</ul>
+						{#if visibleCount < listedResorts.length}
+							<button
+								type="button"
+								class="mt-3 flex h-11 w-full items-center justify-center rounded-2xl border border-line bg-surface-2 text-sm font-medium text-ink"
+								onclick={() => (shownMore += RESORT_PAGE_SIZE)}
+							>
+								{t.resorts.showMoreResorts(formatNumber(listedResorts.length - visibleCount))}
+							</button>
+						{/if}
 					{/if}
 				</section>
 			</div>

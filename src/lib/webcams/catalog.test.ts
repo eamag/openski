@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { canCount, mergeCameras, type Webcam } from './catalog.ts';
+import { canCount, mergeCameras, webcamCorrectionPath, type Webcam } from './catalog.ts';
 
 const camera = (overrides: Partial<Webcam> = {}): Webcam => ({
 	osm: 'N1000',
@@ -138,4 +138,30 @@ describe('mergeCameras', () => {
 		expect(merged[0].name).toBe('Bergstation');
 		expect(merged[0].imageUrl).toBe('https://media.example-ski.ch/bergstation.jpg');
 	});
+});
+
+test('corrections open the in-app contribute flow with the broken camera as presets', () => {
+	const path = webcamCorrectionPath(
+		camera({ osm: 'node/123', direction: 123.4, fov: 88.6 }),
+		'some-resort'
+	);
+	const url = new URL(path, 'https://openski.org');
+	expect(url.pathname).toBe('/contribute/webcam');
+	expect(url.searchParams.get('resort')).toBe('some-resort');
+	expect(url.searchParams.get('fix')).toBe('https://www.example-ski.ch/webcams/bergstation');
+	expect(url.searchParams.get('lat')).toBe('46.5611');
+	expect(url.searchParams.get('lon')).toBe('9.8335');
+	expect(url.searchParams.get('name')).toBe('Bergstation');
+	expect(url.searchParams.get('direction')).toBe('123');
+	expect(url.searchParams.get('fov')).toBe('89');
+});
+
+test('corrections omit unusable preset values', () => {
+	const path = webcamCorrectionPath(
+		camera({ url: '', lat: Number.NaN, lon: 999, name: '  ', direction: 360, fov: 0 }),
+		'some-resort'
+	);
+	const url = new URL(path, 'https://openski.org');
+	expect(url.pathname).toBe('/contribute/webcam');
+	expect([...url.searchParams.keys()]).toEqual(['resort']);
 });

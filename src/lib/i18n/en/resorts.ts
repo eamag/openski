@@ -14,8 +14,39 @@ export const resorts = {
 	lastOpened: 'Last opened',
 	openMap: 'Open map',
 	allResortsHeading: (count: string) => `All ski area maps (${count})`,
+	filteredHeading: (count: string) => `Ski areas that match (${count})`,
+	noFilterMatches: 'No ski area matches these filters.',
 	showMoreResorts: (remaining: string) => `Show more (${remaining} left)`,
+	filters: 'Filter',
+	sort: 'Sort',
+	sortOption: {
+		size: 'Largest first',
+		vertical: 'Biggest vertical',
+		lifts: 'Most lifts',
+		name: 'Name, A–Z'
+	},
+	country: 'Country',
+	countryAll: 'All countries',
+	terrain: 'Piste difficulty',
+	clearFilters: 'Clear filters',
+	compareCta: 'Compare two ski areas',
+	compareHint: 'Size, vertical and piste mix, side by side',
+	compare: {
+		title: 'Compare ski areas',
+		back: 'Back to the list',
+		hint: 'Pick two ski areas to see their size, vertical and piste mix side by side.',
+		first: 'First ski area',
+		second: 'Second ski area',
+		searchPlaceholder: 'Search 4,000 ski areas…',
+		clear: 'Clear',
+		noMatches: (query: string) => `No ski area found matching "${query}"`,
+		pistes: 'Pistes',
+		vertical: 'Vertical',
+		highest: 'Highest point',
+		lowest: 'Lowest point',
+		lifts: 'Lifts'
+	},
 	liftCount: (count: number) => plural(count, { one: '# lift', other: '# lifts' }),
-	pistesKm: (km: number) => `${formatUnit(Math.round(km), 'kilometer')} pistes`,
-	pisteKmByColourAria: (breakdown: string) => `Piste kilometres by colour: ${breakdown}`
+	pistesKm: (km: number) => `${formatUnit(km, 'kilometer')} pistes`,
+	pisteKmByColourAria: (breakdown: string) => `Piste distance by colour: ${breakdown}`
 };

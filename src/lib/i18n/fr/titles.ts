@@ -3,6 +3,7 @@ import type { Messages } from '../en/index.ts';
 export const titles: Messages['titles'] = {
 	home: 'OpenSki · Plans des pistes propulsés par OpenStreetMap',
 	resorts: 'Domaines skiables',
+	compare: 'Comparer des domaines',
 	resortMap: (name: string, hasWebcams: boolean) =>
 		hasWebcams
 			? `${name}\u00A0: plan des pistes, état de la neige et personnes comptées sur les webcams`

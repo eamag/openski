@@ -13,6 +13,18 @@ export const lifts: Messages['lifts'] = {
 		rope_tow: 'Fil-neige',
 		magic_carpet: 'Tapis roulant'
 	},
+	detail: {
+		open: 'Détails de la remontée',
+		back: 'Retour au plan',
+		vertical: 'Dénivelé',
+		rideTime: 'Durée du trajet',
+		speed: 'Vitesse',
+		capacity: 'Capacité',
+		stations: 'Gares',
+		showOnMap: 'Voir sur le plan',
+		count: (position: number, total: number) => `Remontée ${position} sur ${total}`,
+		notFound: 'Cette remontée n’est pas sur ce plan.'
+	},
 	withSeats: (seats: number, typeName: string) =>
 		`${typeName} ${seats}\u00A0place${seats > 1 ? 's' : ''}`
 };

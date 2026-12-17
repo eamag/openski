@@ -3,9 +3,9 @@
 </script>
 
 <script lang="ts">
-	import { clock, km, kmh } from '#lib/format.ts';
+	import { clock } from '#lib/format.ts';
 	import { parseTrackFile, toGpx } from '#lib/gpx.ts';
-	import { formatDate, formatNumber, t, unitSymbol } from '#lib/i18n/index.ts';
+	import { formatDate, formatNumber, t, formatUnitNumber, unitSymbol } from '#lib/i18n/index.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { location } from '#lib/state/location.svelte.ts';
 	import { progress } from '#lib/state/progress.svelte.ts';
@@ -138,11 +138,13 @@
 			<p class="tabular text-sm text-ink-soft">{clock(elapsed)}</p>
 		</div>
 		<div class="mt-2 flex items-end gap-2">
-			<p class="tabular text-6xl leading-none font-semibold">{kmh(tracking.speed)}</p>
+			<p class="tabular text-6xl leading-none font-semibold">
+				{formatUnitNumber(tracking.speed * 3.6, 'kilometer-per-hour')}
+			</p>
 			<p class="pb-1 text-sm text-ink-soft">{unitSymbol('kilometer-per-hour')}</p>
 		</div>
 		<dl class="mt-4 grid grid-cols-4 gap-2 text-center">
-			{#each [[t.track.stats.max, `${kmh(stats.maxSpeed)}`, unitSymbol('kilometer-per-hour')], [t.track.stats.distance, km(stats.distance), unitSymbol('kilometer')], [t.track.stats.vertical, formatNumber(Math.round(stats.descent)), unitSymbol('meter')], [t.track.stats.runs, formatNumber(stats.runs), t.track.liftsCount(stats.liftRides)]] as [label, value, unit] (label)}
+			{#each [[t.track.stats.max, `${formatUnitNumber(stats.maxSpeed * 3.6, 'kilometer-per-hour')}`, unitSymbol('kilometer-per-hour')], [t.track.stats.distance, formatUnitNumber(stats.distance / 1000, 'kilometer', 1), unitSymbol('kilometer')], [t.track.stats.vertical, formatUnitNumber(stats.descent, 'meter'), unitSymbol('meter')], [t.track.stats.runs, formatNumber(stats.runs), t.track.liftsCount(stats.liftRides)]] as [label, value, unit] (label)}
 				<div class="rounded-2xl bg-surface-2 py-2">
 					<dt class="text-[11px] text-ink-soft">{label}</dt>
 					<dd class="tabular text-lg leading-tight font-semibold">{value}</dd>
@@ -339,15 +341,19 @@
 						<b class="font-semibold text-ink">{formatNumber(s.stats.runs)}</b>
 						{t.track.runs(s.stats.runs)}
 						{t.common.separator}
-						<b class="font-semibold text-ink">{km(s.stats.distance)}</b>
+						<b class="font-semibold text-ink">
+							{formatUnitNumber(s.stats.distance / 1000, 'kilometer', 1)}
+						</b>
 						{unitSymbol('kilometer')}
 						{t.common.separator}
-						<b class="font-semibold text-ink">{formatNumber(Math.round(s.stats.descent))}</b>
+						<b class="font-semibold text-ink">{formatUnitNumber(s.stats.descent, 'meter')}</b>
 						{unitSymbol('meter')}
 						{t.track.vertical}
 						{t.common.separator}
 						{t.track.max}
-						<b class="font-semibold text-ink">{formatNumber(kmh(s.stats.maxSpeed))}</b>
+						<b class="font-semibold text-ink">
+							{formatUnitNumber(s.stats.maxSpeed * 3.6, 'kilometer-per-hour')}
+						</b>
 						{unitSymbol('kilometer-per-hour')}
 					</p>
 				</li>

@@ -21,6 +21,37 @@ export function matchLocale(preferredTags: readonly string[]): Locale {
 	return DEFAULT_LOCALE;
 }
 
+/** How heights, distances, speeds and temperatures are written. */
+export type UnitSystem = 'metric' | 'imperial';
+
+/** The three countries that write measurements in imperial units. */
+const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
+
+/** A device tag's region through `Intl`: "en-US" → "US", and "en" → "US" as its likely home. */
+function regionOf(tag: string): string | undefined {
+	try {
+		return new Intl.Locale(tag).maximize().region;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Imperial for a phone set to the US, Liberia or Myanmar, metric anywhere else. */
+export function detectUnitSystem(languageTags: readonly string[]): UnitSystem {
+	const region = languageTags.length ? regionOf(languageTags[0]) : undefined;
+	return region && IMPERIAL_REGIONS.has(region) ? 'imperial' : 'metric';
+}
+
+let readUnitSystem: () => UnitSystem = () => 'metric';
+
+/** Settings keeps the choice in runes state and hands its getter to the formatters here. */
+export function setUnitSystemSource(read: () => UnitSystem): void {
+	readUnitSystem = read;
+}
+
+/** The system the numbers below are written in; reading it during a render subscribes the component. */
+export const unitSystem = (): UnitSystem => readUnitSystem();
+
 export let locale: Locale = DEFAULT_LOCALE;
 /** The device's own tag when it speaks the chosen language (de-CH, en-US), so numbers and dates look local. */
 let formattingLocale: string = DEFAULT_LOCALE;
@@ -66,7 +97,34 @@ export type Unit =
 	| 'minute'
 	| 'second';
 
-export function formatUnit(value: number, unit: Unit, digits = 0): string {
+/** The unit ids printed: the ones above, plus the imperial units they turn into in Settings. */
+type PrintedUnit = Unit | 'foot' | 'mile' | 'mile-per-hour' | 'fahrenheit';
+
+const METERS_TO_FEET = 3.280839895013123;
+const KILOMETERS_TO_MILES = 0.6213711922373339;
+const METERS_PER_MILE = 1609.344;
+const FEET_PER_MILE = 5280;
+
+interface ImperialUnit {
+	unit: PrintedUnit;
+	convert: (value: number) => number;
+}
+
+/** What an imperial reader sees instead; units without a line here stay as they are. */
+const IMPERIAL_UNITS: Partial<Record<Unit, ImperialUnit>> = {
+	meter: { unit: 'foot', convert: (meters) => meters * METERS_TO_FEET },
+	kilometer: { unit: 'mile', convert: (kilometers) => kilometers * KILOMETERS_TO_MILES },
+	'kilometer-per-hour': {
+		unit: 'mile-per-hour',
+		convert: (kilometersPerHour) => kilometersPerHour * KILOMETERS_TO_MILES
+	},
+	celsius: { unit: 'fahrenheit', convert: (celsius) => (celsius * 9) / 5 + 32 }
+};
+
+const imperialUnitFor = (unit: Unit): ImperialUnit | undefined =>
+	unitSystem() === 'imperial' ? IMPERIAL_UNITS[unit] : undefined;
+
+function formatValue(value: number, unit: PrintedUnit, digits: number): string {
 	return numberFormat({
 		style: 'unit',
 		unit,
@@ -76,31 +134,56 @@ export function formatUnit(value: number, unit: Unit, digits = 0): string {
 	}).format(value);
 }
 
+/** Metres and kilometres, or feet and miles on a phone set to imperial. */
+export function formatUnit(value: number, unit: Unit, digits = 0): string {
+	const imperial = imperialUnitFor(unit);
+	if (!imperial) return formatValue(value, unit, digits);
+	return formatValue(imperial.convert(value), imperial.unit, digits);
+}
+
+/** Numeric part for layouts that show a separate unit symbol. */
+export function formatUnitNumber(value: number, unit: Unit, digits = 0): string {
+	return formatNumber(imperialUnitFor(unit)?.convert(value) ?? value, digits);
+}
+
 /** The unit's short symbol on its own ("km/h"), for layouts that set the number and unit apart. */
 export function unitSymbol(unit: Unit): string {
-	const parts = numberFormat({ style: 'unit', unit, unitDisplay: 'short' }).formatToParts(2);
+	const parts = numberFormat({
+		style: 'unit',
+		unit: imperialUnitFor(unit)?.unit ?? unit,
+		unitDisplay: 'short'
+	}).formatToParts(2);
 	return parts
 		.filter((part) => part.type === 'unit')
 		.map((part) => part.value)
 		.join('');
 }
 
-/** Heights and drops: "2,340 m". */
-export const formatMeters = (meters: number) => formatUnit(Math.round(meters), 'meter');
+/** Heights and drops: "2,340 m", or "7,677 ft". */
+export const formatMeters = (meters: number) => formatUnit(meters, 'meter');
 
 export const formatKm = (meters: number, digits = 1) =>
 	formatUnit(meters / 1000, 'kilometer', digits);
 
-/** Under 1 km to the nearest 10 m, under 10 km with one decimal, then whole kilometres. */
+/**
+ * Under a kilometre (a mile) to the nearest 10 m (10 ft), under 10 km (10 mi) with one decimal,
+ * then whole kilometres (miles).
+ */
 export function formatDistance(meters: number): string {
+	if (unitSystem() === 'imperial') {
+		const feet = meters * METERS_TO_FEET;
+		if (feet < FEET_PER_MILE) return formatValue(Math.round(feet / 10) * 10, 'foot', 0);
+		const miles = meters / METERS_PER_MILE;
+		return formatValue(miles, 'mile', miles >= 10 ? 0 : 1);
+	}
 	if (meters < 1000) return formatUnit(Math.round(meters / 10) * 10, 'meter');
 	return formatKm(meters, meters >= 10_000 ? 0 : 1);
 }
 
 export const formatSpeed = (metersPerSecond: number) =>
-	formatUnit(Math.round(metersPerSecond * 3.6), 'kilometer-per-hour');
+	formatUnit(metersPerSecond * 3.6, 'kilometer-per-hour');
 
-export const formatTemperature = (celsius: number) => formatUnit(Math.round(celsius), 'celsius');
+export const formatTemperature = (celsius: number) => formatUnit(celsius, 'celsius');
 
 /** A share from 0 to 1: formatPercent(0.42) → "42%". */
 export function formatPercent(fraction: number, digits = 0): string {
