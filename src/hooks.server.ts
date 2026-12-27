@@ -80,7 +80,18 @@ const handleAccounts: Handle = async ({ event, resolve }) => {
 
 const TEST_SITE_HOST = 'openski.eamag.me';
 
+function isMalformedPath(path: string): boolean {
+	try {
+		decodeURI(path);
+		return false;
+	} catch {
+		return true;
+	}
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
+	// SvelteKit runs this hook for undecodable paths outside its error handling: error() would crash
+	if (isMalformedPath(event.url.pathname)) return new Response('Bad request', { status: 400 });
 	const page = lookupPage(event.url.pathname);
 	if (page.kind === 'not-found') error(404, 'Not found');
 	const resolveWithPageMeta: typeof resolve =
