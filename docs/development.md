@@ -2,6 +2,8 @@
 
 ## Run locally
 
+Needs Bun 1.5 or newer.
+
 ```sh
 cp .env.example .env
 bun install --frozen-lockfile
@@ -24,7 +26,7 @@ The public map needs no settings. OpenStreetMap sign-in needs an OAuth app and t
 | ---------------------------------- | ------------------------------------------------------------------------- |
 | `bun run dev`                      | Vite dev server                                                           |
 | `bun run check`                    | Worker types, `svelte-kit sync` and `svelte-check`                        |
-| `bun run lint` / `bun run format`  | Prettier and ESLint                                                       |
+| `bun run lint` / `bun run format`  | `bun fmt` and `bun lint`                                                  |
 | `bun test`                         | The unit tests in `src/`                                                  |
 | `bun run build`                    | Production build into `.svelte-kit/cloudflare`                            |
 | `bun run preview`                  | The built worker at `http://127.0.0.1:4173`                               |
